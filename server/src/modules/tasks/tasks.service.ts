@@ -204,6 +204,9 @@ export async function updateTask(actor: Actor, id: string, input: UpdateTaskInpu
     if (reassigned) {
       await assertAssignable(tx, input.assignedToId);
       data.assignedToId = input.assignedToId ?? null;
+      // The reminder belongs to the assignee: a task handed to someone new must remind THEM,
+      // even if the previous assignee was already reminded.
+      data.reminderSentAt = null;
     }
     const completing = input.status === 'COMPLETED' && existing.status !== 'COMPLETED';
     if (completing) data.completedAt = new Date();
