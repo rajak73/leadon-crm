@@ -33,11 +33,13 @@ function pump(): void {
   }
 }
 
-export function enqueue(name: string, run: () => Promise<unknown>): void {
-  if (!accepting) return;
+/** Queues a job. Returns false (and drops the job) once the queue is shutting down. */
+export function enqueue(name: string, run: () => Promise<unknown>): boolean {
+  if (!accepting) return false;
   pending.push({ name, run });
   // Start on the next tick so the caller's response isn't delayed by job setup.
   setImmediate(pump);
+  return true;
 }
 
 /** Runs `run` once, `ms` after the last call with the same key. */
