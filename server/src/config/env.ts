@@ -24,7 +24,12 @@ const emptyToUndefined = (v: unknown) => (typeof v === 'string' && v.trim() === 
 const optionalString = () => z.preprocess(emptyToUndefined, z.string().trim().optional());
 
 const schema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // No default: an unset NODE_ENV is treated as production (see loadEnv), so a host that forgets
+  // it gets the safe settings, not the development ones.
+  NODE_ENV: z.preprocess(
+    emptyToUndefined,
+    z.enum(['development', 'test', 'production']).optional(),
+  ),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   DATABASE_URL: z.preprocess(
     emptyToUndefined,
@@ -43,7 +48,7 @@ const schema = z.object({
       .regex(/^postgres(ql)?:\/\//, 'DATABASE_DIRECT_URL must be a postgresql:// connection string')
       .optional(),
   ),
-  JWT_SECRET: z.string().default(DEV_JWT_SECRET),
+  JWT_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
   APP_ORIGIN: z.string().url().default('http://localhost:5173'),
   // AI provider (lead scoring + Instagram replies). See modules/ai/ai.provider.ts.
   AI_PROVIDER: z.preprocess(
@@ -101,7 +106,12 @@ const schema = z.object({
   SEED_ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
 });
 
-export type Env = Omit<z.infer<typeof schema>, 'INSTAGRAM_TEST_MODE'> & {
+export type Env = Omit<
+  z.infer<typeof schema>,
+  'INSTAGRAM_TEST_MODE' | 'NODE_ENV' | 'JWT_SECRET'
+> & {
+  NODE_ENV: 'development' | 'test' | 'production';
+  JWT_SECRET: string;
   LOG_LEVEL: string;
   DATABASE_URL: string;
   /** Always set: falls back to DATABASE_URL. */
@@ -125,44 +135,67 @@ export function withDefaultUser(url: string): string {
   }
 }
 
-function loadEnv(): Env {
-  const parsed = schema.safeParse(process.env);
+/**
+ * The development conveniences (a built-in JWT secret, unsigned Instagram webhooks, the Instagram
+ * sandbox) are only ever enabled when NODE_ENV is explicitly `development` or `test`. A host that
+ * forgets NODE_ENV runs with production rules: it must provide JWT_SECRET and DATABASE_URL, cookies
+ * are Secure, and webhooks must be signed. Failing closed here is what stops a misconfigured
+ * deployment from signing sessions with a secret that is published in this repository.
+ */
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const fail = (message: string): never => {
+    console.error(message);
+    process.exit(1);
+  };
+  const parsed = schema.safeParse(source);
   if (!parsed.success) {
     const problems = parsed.error.issues
       .map((i) => `  ${i.path.join('.')}: ${i.message}`)
       .join('\n');
-    console.error(`Invalid environment configuration:\n${problems}`);
-    process.exit(1);
+    return fail(`Invalid environment configuration:\n${problems}`);
   }
-  const env = parsed.data;
-  if (
-    env.NODE_ENV === 'production' &&
-    (env.JWT_SECRET === DEV_JWT_SECRET || env.JWT_SECRET.length < 32)
-  ) {
-    console.error(
-      'JWT_SECRET must be set to a random value of at least 32 characters in production.',
+  const raw = parsed.data;
+  const nodeEnvSet = raw.NODE_ENV !== undefined;
+  const nodeEnv = raw.NODE_ENV ?? 'production';
+  const relaxed = nodeEnv === 'development' || nodeEnv === 'test';
+  const unsetHint = nodeEnvSet
+    ? ''
+    : ' NODE_ENV is not set, so production rules apply; set NODE_ENV=development for local development.';
+
+  let jwtSecret = raw.JWT_SECRET;
+  if (!jwtSecret && relaxed) jwtSecret = DEV_JWT_SECRET;
+  if (!relaxed && (!jwtSecret || jwtSecret === DEV_JWT_SECRET || jwtSecret.length < 32)) {
+    return fail(
+      `JWT_SECRET must be set to a random value of at least 32 characters in production.${unsetHint}`,
     );
-    process.exit(1);
   }
-  if (env.NODE_ENV === 'production' && !process.env.DATABASE_URL?.trim()) {
-    console.error('DATABASE_URL must be set in production (a postgresql:// connection string).');
-    process.exit(1);
+  if (!relaxed && !source.DATABASE_URL?.trim()) {
+    return fail(
+      `DATABASE_URL must be set in production (a postgresql:// connection string).${unsetHint}`,
+    );
+  }
+  if (!nodeEnvSet) {
+    console.warn('NODE_ENV is not set; running with production settings.');
   }
   // prisma/schema.prisma references DATABASE_DIRECT_URL, so it must exist for the Prisma CLI.
-  const databaseUrl = withDefaultUser(env.DATABASE_URL);
-  const directUrl = withDefaultUser(env.DATABASE_DIRECT_URL ?? env.DATABASE_URL);
-  process.env.DATABASE_DIRECT_URL = directUrl;
+  const databaseUrl = withDefaultUser(raw.DATABASE_URL);
+  const directUrl = withDefaultUser(raw.DATABASE_DIRECT_URL ?? raw.DATABASE_URL);
+  if (source === process.env) process.env.DATABASE_DIRECT_URL = directUrl;
   return {
-    ...env,
+    ...raw,
+    NODE_ENV: nodeEnv,
+    JWT_SECRET: jwtSecret as string,
     DATABASE_URL: databaseUrl,
     DATABASE_DIRECT_URL: directUrl,
-    LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
-    INSTAGRAM_TEST_MODE: env.INSTAGRAM_TEST_MODE ?? env.NODE_ENV === 'development',
-    PUBLIC_URL: env.PUBLIC_URL?.replace(/\/+$/, ''),
-    META_APP_SECRET: env.META_APP_SECRET ?? env.INSTAGRAM_APP_SECRET,
-    META_WEBHOOK_VERIFY_TOKEN: env.META_WEBHOOK_VERIFY_TOKEN ?? env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN,
+    LOG_LEVEL: raw.LOG_LEVEL ?? (nodeEnv === 'test' ? 'silent' : 'info'),
+    INSTAGRAM_TEST_MODE: raw.INSTAGRAM_TEST_MODE ?? nodeEnv === 'development',
+    PUBLIC_URL: raw.PUBLIC_URL?.replace(/\/+$/, ''),
+    META_APP_SECRET: raw.META_APP_SECRET ?? raw.INSTAGRAM_APP_SECRET,
+    META_WEBHOOK_VERIFY_TOKEN: raw.META_WEBHOOK_VERIFY_TOKEN ?? raw.INSTAGRAM_WEBHOOK_VERIFY_TOKEN,
   };
 }
 
 export const env: Env = loadEnv();
 export const isProduction = env.NODE_ENV === 'production';
+/** True only when NODE_ENV is explicitly development or test. */
+export const isRelaxedEnv = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
