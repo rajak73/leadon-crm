@@ -9,7 +9,6 @@
 .github
 .husky
 prisma/data
-apps/api/tests/.tmp
 **/*.db
 **/*.db-journal
 **/*.log
