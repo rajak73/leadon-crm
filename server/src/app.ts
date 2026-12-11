@@ -228,7 +228,7 @@ function serveWebApp(app: Express): void {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const dir = env.WEB_DIST_DIR
     ? path.resolve(env.WEB_DIST_DIR)
-    : path.resolve(here, '../../web/dist');
+    : path.resolve(here, '../../client/dist');
   const index = path.join(dir, 'index.html');
   if (!fs.existsSync(index)) {
     logger.warn({ dir }, 'Web app build not found; only the API will be served');
