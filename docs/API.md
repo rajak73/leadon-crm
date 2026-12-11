@@ -32,6 +32,15 @@ contacts, deals, tasks, notes) and read pipelines and workflows, but cannot: man
 change settings, create/edit/delete pipelines or workflows, or bulk-delete. Endpoints marked
 **(admin)** return 403 for members.
 
+Deleting a single lead, contact, deal or task is allowed for members (it is a soft delete);
+deleting in bulk is admin-only, to limit how much one action can remove. This is the intended
+model and is covered by `tests/users-roles.test.ts`.
+
+**Rate limits.** Per minute: 600 API requests per signed-in user (anonymous requests per client
+IP); 10 sign-in/setup attempts per IP and email, and 100 per IP across all emails; 20 manual AI
+scoring requests (`POST /leads/:id/score`) per user. Over the limit the API answers 429 with
+`RATE_LIMITED`. Client IPs depend on `TRUST_PROXY` (see the README).
+
 **Soft delete.** Leads, contacts, deals, tasks and workflows are soft-deleted (`deletedAt`)
 and never returned afterwards.
 
