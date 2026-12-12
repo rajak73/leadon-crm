@@ -3,13 +3,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
-import express, { Router, type Express } from 'express';
+import express, { Router, type Express, type Request, type RequestHandler } from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { ErrorCode } from '@leados/shared';
 import { env, isProduction } from './config/env.js';
-import { authenticate } from './lib/auth.js';
+import { authenticate, bearerSubject } from './lib/auth.js';
 import { errorHandler, notFoundHandler } from './lib/error-handler.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
@@ -40,11 +40,34 @@ import { usersRouter } from './modules/users/index.js';
 import { registerWorkflowEngine, workflowsRouter } from './modules/workflows/index.js';
 
 export interface AppOptions {
-  /** Max login/setup attempts per IP per minute. */
+  /** Max login/setup attempts per IP and email per minute (the per-IP ceiling is 10x this). */
   authRateLimit?: number;
-  /** Max API requests per IP per minute. */
+  /** Max API requests per signed-in user (or, anonymously, per IP) per minute. */
   globalRateLimit?: number;
+  /** Max manual AI scoring requests per user per minute. */
+  aiRateLimit?: number;
 }
+
+let trustProxyWarned = false;
+
+const clientIp = (req: Request) => req.ip ?? req.socket.remoteAddress ?? 'unknown';
+
+/**
+ * Signed-in requests are limited per user, anonymous ones per client IP. Keying everything on
+ * the IP made every user behind one address (an office NAT, or a proxy hop that TRUST_PROXY does
+ * not account for, such as Vercel rewriting /api to this server) share one budget.
+ */
+const userOrIpKey = (req: Request) => {
+  const userId = bearerSubject(req);
+  return userId ? `user:${userId}` : `ip:${clientIp(req)}`;
+};
+
+/** Login/setup attempts are counted per IP and email, so one person's typos don't block others. */
+const ipAndEmailKey = (req: Request) => {
+  const email =
+    typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 320) : '';
+  return `ip:${clientIp(req)}|email:${email}`;
+};
 
 const rateLimited = (message: string) => ({
   success: false,
@@ -62,8 +85,16 @@ export function createApp(options: AppOptions = {}): Express {
   registerSubscribers();
   const app = express();
   app.disable('x-powered-by');
-  // true = one proxy hop (Render's load balancer); a number = that many hops.
+  // true = one proxy hop (Render's load balancer); a number = that many hops (2 for Vercel
+  // rewriting /api to Render). See README "Behind a proxy".
   app.set('trust proxy', env.TRUST_PROXY === true ? 1 : env.TRUST_PROXY);
+  if (isProduction && env.TRUST_PROXY === false && !trustProxyWarned) {
+    trustProxyWarned = true;
+    logger.warn(
+      'TRUST_PROXY is not set. Behind a load balancer every client then has the same IP for rate ' +
+        'limiting; set TRUST_PROXY to the number of proxy hops in front of the API.',
+    );
+  }
 
   app.use(
     helmet({
@@ -112,6 +143,7 @@ export function createApp(options: AppOptions = {}): Express {
       limit: options.globalRateLimit ?? 600,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
+      keyGenerator: userOrIpKey,
       message: rateLimited('You are sending requests too quickly. Please wait a moment.'),
     }),
   );
@@ -127,12 +159,36 @@ export function createApp(options: AppOptions = {}): Express {
     }
   });
 
-  const credentialLimiter = rateLimit({
+  const authLimit = options.authRateLimit ?? 10;
+  const perAccountLimiter = rateLimit({
     windowMs: 60_000,
-    limit: options.authRateLimit ?? 10,
+    limit: authLimit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    keyGenerator: ipAndEmailKey,
     message: rateLimited('Too many attempts. Please wait a minute and try again.'),
+  });
+  // A flood guard across all emails from one address (password spraying).
+  const perIpLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: authLimit * 10,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: (req) => `ip:${clientIp(req)}`,
+    message: rateLimited('Too many attempts. Please wait a minute and try again.'),
+  });
+  const credentialLimiter: RequestHandler = (req, res, next) =>
+    perIpLimiter(req, res, (err?: unknown) =>
+      err ? next(err) : perAccountLimiter(req, res, next),
+    );
+  // Manual AI scoring calls a paid model; limit it per user on top of the global limit.
+  const aiLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: options.aiRateLimit ?? 20,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: userOrIpKey,
+    message: rateLimited('Too many AI scoring requests. Please wait a minute.'),
   });
   api.use('/auth', authRouter(credentialLimiter));
   api.use('/me', meRouter);
@@ -142,6 +198,7 @@ export function createApp(options: AppOptions = {}): Express {
   secured.use(authenticate);
   secured.use('/users', usersRouter);
   secured.use('/settings', settingsRouter);
+  secured.post('/leads/:id/score', aiLimiter);
   secured.use('/leads', leadsRouter);
   secured.use('/contacts', contactsRouter);
   secured.use('/pipelines', pipelinesRouter);
@@ -171,7 +228,7 @@ function serveWebApp(app: Express): void {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const dir = env.WEB_DIST_DIR
     ? path.resolve(env.WEB_DIST_DIR)
-    : path.resolve(here, '../../web/dist');
+    : path.resolve(here, '../../client/dist');
   const index = path.join(dir, 'index.html');
   if (!fs.existsSync(index)) {
     logger.warn({ dir }, 'Web app build not found; only the API will be served');

@@ -6,7 +6,7 @@ import { shutdownQueue } from './lib/queue.js';
 import { getDummyHash } from './lib/password.js';
 import { describeProvider } from './modules/ai/index.js';
 import { purgeExpiredRefreshTokens } from './modules/auth/index.js';
-import { startInstagramJobs } from './modules/instagram/index.js';
+import { startInstagramJobs, startWebhookDeliveryJobs } from './modules/instagram/index.js';
 import { startTaskReminders } from './modules/tasks/index.js';
 
 async function main(): Promise<void> {
@@ -20,6 +20,7 @@ async function main(): Promise<void> {
 
   const stopReminders = startTaskReminders();
   const stopInstagramJobs = startInstagramJobs();
+  const stopWebhookDeliveries = startWebhookDeliveryJobs();
   const housekeeping = setInterval(
     () => {
       purgeExpiredRefreshTokens().catch((err: unknown) =>
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
     logger.info(`${signal} received, shutting down`);
     stopReminders();
     stopInstagramJobs();
+    stopWebhookDeliveries();
     clearInterval(housekeeping);
     const force = setTimeout(() => process.exit(1), 15_000);
     force.unref();

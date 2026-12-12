@@ -36,6 +36,17 @@ describe('role enforcement', () => {
     expect(res.body.error).toEqual({ code: 'FORBIDDEN', message: expect.any(String) });
   });
 
+  // The documented role model (docs/API.md): members may delete single CRM records; only the
+  // bulk delete is admin-only. Locked in here so a change to it is a deliberate decision.
+  it('members can delete a single lead but not bulk-delete', async () => {
+    const lead = (await api(app, member).post('/leads', { firstName: 'Solo' }).expect(201)).body
+      .data;
+    await api(app, member)
+      .post('/leads/bulk', { action: 'delete', ids: [lead.id] })
+      .expect(403);
+    await api(app, member).delete(`/leads/${lead.id}`).expect(200);
+  });
+
   it('members can read team, settings, pipelines and workflows, and write CRM records', async () => {
     const m = api(app, member);
     const users = await m.get('/users').expect(200);

@@ -1,6 +1,6 @@
 import OpenAI from 'openai';
 import type { AiProvider } from '@leados/shared';
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { ZodType } from 'zod';
 import { env, type Env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
 
@@ -179,7 +179,7 @@ function extractJson(content: string): unknown {
  */
 export async function chatJson<T>(
   messages: ChatMessage[],
-  schema: ZodType<T, ZodTypeDef, unknown>,
+  schema: ZodType<T, unknown>,
   options: { temperature?: number } = {},
 ): Promise<ChatJsonResult<T>> {
   const cfg = resolveProvider();
