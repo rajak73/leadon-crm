@@ -133,7 +133,7 @@ export async function importLeads(actor: Actor, file: Buffer): Promise<ImportRes
           } as Record<string, string>
         )[field] ?? field;
       const message =
-        issue.code === 'invalid_enum_value' || issue.code === 'invalid_literal'
+        issue.code === 'invalid_value'
           ? `${label} "${raw[field] ?? ''}" isn't recognised`
           : issue.message;
       result.errors.push({

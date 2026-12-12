@@ -75,7 +75,7 @@ export function tidyReply(value: string | null, max: number): string | null {
   return s || null;
 }
 
-const emailSchema = z.string().trim().toLowerCase().email().max(255);
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(255));
 export function cleanEmail(value: string | null): string | null {
   const r = emailSchema.safeParse(value);
   return r.success ? r.data : null;

@@ -16,7 +16,7 @@ const optionalBooleanFlag = z
     const s = v.trim().toLowerCase();
     if (['true', '1', 'yes', 'on'].includes(s)) return true;
     if (['false', '0', 'no', 'off'].includes(s)) return false;
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Expected true or false' });
+    ctx.addIssue({ code: 'custom', message: 'Expected true or false' });
     return z.NEVER;
   });
 
@@ -49,7 +49,7 @@ const schema = z.object({
       .optional(),
   ),
   JWT_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
-  APP_ORIGIN: z.string().url().default('http://localhost:5173'),
+  APP_ORIGIN: z.url().default('http://localhost:5173'),
   // AI provider (lead scoring + Instagram replies). See modules/ai/ai.provider.ts.
   AI_PROVIDER: z.preprocess(
     (v) => (typeof v === 'string' ? emptyToUndefined(v.trim().toLowerCase()) : v),
@@ -77,10 +77,10 @@ const schema = z.object({
   // "Connect with Instagram" (Instagram API with Instagram login). The redirect URI defaults to
   // PUBLIC_URL/api/instagram/oauth/callback; set it to keep a URI already registered with Meta.
   INSTAGRAM_APP_ID: optionalString(),
-  INSTAGRAM_OAUTH_REDIRECT_URI: z.preprocess(emptyToUndefined, z.string().url().optional()),
+  INSTAGRAM_OAUTH_REDIRECT_URI: z.preprocess(emptyToUndefined, z.url().optional()),
   // Long-lived Instagram token. When set, the account connects itself on start-up.
   INSTAGRAM_ACCESS_TOKEN: optionalString(),
-  PUBLIC_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
+  PUBLIC_URL: z.preprocess(emptyToUndefined, z.url().optional()),
   ENCRYPTION_KEY: z.preprocess(
     emptyToUndefined,
     z.string().min(32, 'ENCRYPTION_KEY must be at least 32 characters').optional(),
@@ -98,11 +98,11 @@ const schema = z.object({
       if (/^\d+$/.test(s)) return Number(s);
       if (['true', 'yes', 'on'].includes(s)) return true;
       if (['false', 'no', 'off'].includes(s)) return false;
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Expected true, false or a number' });
+      ctx.addIssue({ code: 'custom', message: 'Expected true, false or a number' });
       return z.NEVER;
     }),
   WEB_DIST_DIR: z.preprocess(emptyToUndefined, z.string().optional()),
-  SEED_ADMIN_EMAIL: z.preprocess(emptyToUndefined, z.string().email().optional()),
+  SEED_ADMIN_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
   SEED_ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
 });
 
