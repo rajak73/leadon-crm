@@ -96,37 +96,43 @@ export function normaliseErrorKey(key: string, state: BuilderState): string {
 const ZOD_DEFAULT =
   /^(String must|Number must|Array must|Expected|Required|Invalid|Too (small|big))/;
 
-function friendly(issue: z.ZodIssue): string {
+function friendly(issue: z.core.$ZodIssue): string {
   if (issue.message && !ZOD_DEFAULT.test(issue.message)) return issue.message;
   switch (issue.code) {
     case 'too_small':
-      if (issue.type === 'string' && Number(issue.minimum) <= 1) return 'This field is required';
-      if (issue.type === 'number') return `Must be ${String(issue.minimum)} or more`;
+      if (issue.origin === 'string' && Number(issue.minimum) <= 1) return 'This field is required';
+      if (issue.origin === 'number') return `Must be ${String(issue.minimum)} or more`;
       return issue.message;
     case 'too_big':
-      if (issue.type === 'number') return `Must be ${String(issue.maximum)} or less`;
-      if (issue.type === 'string') return `Must be ${String(issue.maximum)} characters or fewer`;
+      if (issue.origin === 'number') return `Must be ${String(issue.maximum)} or less`;
+      if (issue.origin === 'string') return `Must be ${String(issue.maximum)} characters or fewer`;
       return issue.message;
     case 'not_multiple_of':
       return 'Use a whole number';
     case 'invalid_type':
-      return issue.received === 'nan' ? 'Enter a number' : 'This field is required';
-    case 'invalid_enum_value':
-      return 'Choose an option';
-    case 'invalid_string':
-      return issue.message === 'Invalid id' ? 'Choose a person' : issue.message;
+      // zod 4 adds `received: 'NaN'` when a number input couldn't be read.
+      return (issue as { received?: unknown }).received === 'NaN'
+        ? 'Enter a number'
+        : 'This field is required';
+    case 'invalid_value':
+      // Enums list their options; a literal (one allowed value) keeps its own message.
+      return isLiteralMismatch(issue) ? issue.message : 'Choose an option';
     default:
       return issue.message === 'Invalid id' ? 'Choose a person' : issue.message;
   }
 }
 
+/** A failed z.literal(): zod 4 reports it as invalid_value with a single allowed value. */
+const isLiteralMismatch = (issue: z.core.$ZodIssue) =>
+  issue.code === 'invalid_value' && issue.values.length === 1;
+
 /** Unions report one issue per branch; keep the branch that got furthest. */
-function flattenIssues(issues: z.ZodIssue[]): z.ZodIssue[] {
+function flattenIssues(issues: z.core.$ZodIssue[]): z.core.$ZodIssue[] {
   return issues.flatMap((issue) => {
     if (issue.code !== 'invalid_union') return [issue];
-    const branches = issue.unionErrors
-      .map((e) => flattenIssues(e.issues))
-      .filter((b) => !b.some((x) => x.code === 'invalid_literal'))
+    const branches = issue.errors
+      .map((e) => flattenIssues(e))
+      .filter((b) => !b.some(isLiteralMismatch))
       .sort((a, b) => a.length - b.length);
     return branches[0] ?? [issue];
   });

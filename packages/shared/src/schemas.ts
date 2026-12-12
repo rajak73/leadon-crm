@@ -2,6 +2,7 @@
 // (form validation). Every message here may be shown to end users — keep them plain.
 
 import { z } from 'zod';
+import './zod-messages.js';
 import {
   AUTO_REPLY_MODES,
   COMMENT_REPLY_MODES,
@@ -31,14 +32,17 @@ const optionalText = (max: number) =>
     z.string().trim().max(max, `Must be ${max} characters or fewer`).nullable().optional(),
   );
 
+/** Trims and lower-cases first, then checks the address. */
+const emailAddress = () =>
+  z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address'));
+
 const optionalEmail = z.preprocess(
   blankToNull,
   z
     .string()
     .trim()
     .toLowerCase()
-    .email('Enter a valid email address')
-    .max(255)
+    .pipe(z.email('Enter a valid email address').max(255))
     .nullable()
     .optional(),
 );
@@ -54,7 +58,8 @@ const optionalPhone = z.preprocess(
     .optional(),
 );
 
-const id = z.string().uuid('Invalid id');
+// z.guid() accepts any 8-4-4-4-12 hex id, as zod 3's .uuid() did (z.uuid() now checks the version).
+const id = z.guid('Invalid id');
 const optionalId = z.preprocess(blankToNull, id.nullable().optional());
 const optionalDate = z.preprocess(blankToNull, z.coerce.date().nullable().optional());
 
@@ -84,7 +89,7 @@ const password = z
   .max(128, 'Password must be 128 characters or fewer');
 
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+  email: emailAddress(),
   password: z.string().min(1, 'Enter your password'),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -94,7 +99,7 @@ export const setupSchema = z.object({
   companyName: z.string().trim().min(1, 'Enter your company name').max(100),
   firstName: z.string().trim().min(1, 'Enter your first name').max(60),
   lastName: z.string().trim().max(60).default(''),
-  email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+  email: emailAddress(),
   password,
 });
 export type SetupInput = z.infer<typeof setupSchema>;
@@ -102,7 +107,7 @@ export type SetupInput = z.infer<typeof setupSchema>;
 export const updateProfileSchema = z.object({
   firstName: z.string().trim().min(1, 'Enter your first name').max(60).optional(),
   lastName: z.string().trim().max(60).optional(),
-  email: z.string().trim().toLowerCase().email('Enter a valid email address').optional(),
+  email: emailAddress().optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
@@ -115,7 +120,7 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export const createUserSchema = z.object({
   firstName: z.string().trim().min(1, 'Enter a first name').max(60),
   lastName: z.string().trim().max(60).default(''),
-  email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+  email: emailAddress(),
   role: z.enum(USER_ROLES).default('MEMBER'),
   password,
 });
@@ -493,10 +498,9 @@ export const workflowActionSchema = z.discriminatedUnion('type', [
     type: z.literal('outbound_webhook'),
     config: z.object({
       url: z
-        .string()
         .url('Enter a valid URL')
         .refine((u) => u.startsWith('https://'), 'The URL must start with https://'),
-      headers: z.record(z.string().max(500)).default({}),
+      headers: z.record(z.string(), z.string().max(500)).default({}),
     }),
   }),
 ]);
@@ -514,7 +518,7 @@ export const workflowDefinitionSchema = z.object({
   trigger: z.object({
     type: z.enum(WORKFLOW_TRIGGERS),
     // e.g. LEAD_STATUS_CHANGED: { toStatus: 'QUALIFIED' }; DEAL_STAGE_MOVED: { stageId }
-    config: z.record(z.union([z.string(), z.number(), z.boolean()])).default({}),
+    config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
   }),
   conditions: z.array(conditionSchema).max(20).default([]), // AND-ed together
   actions: z.array(workflowActionSchema).min(1, 'Add at least one action').max(10),

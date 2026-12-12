@@ -5,7 +5,7 @@ import { actor } from '../../lib/auth.js';
 import { body, created, idParam, ok, query } from '../../lib/http.js';
 import { createNote, deleteNote, listNotes, updateNote } from './notes.service.js';
 
-const id = z.string().uuid('Invalid id').optional();
+const id = z.guid('Invalid id').optional();
 const notesQuerySchema = z.object({ leadId: id, contactId: id, dealId: id });
 
 export const notesRouter = Router();
