@@ -19,6 +19,12 @@ describe('isBlockedAddress', () => {
     '::ffff:127.0.0.1',
     '::ffff:10.0.0.1',
     '224.0.0.1',
+    '2002:7f00:1::1', // 6to4 wrapping 127.0.0.1
+    '2001:0:4136:e378::1', // Teredo
+    '2001:db8::1',
+    '64:ff9b:1::a00:1',
+    '192.0.2.10',
+    '203.0.113.5',
     'not-an-ip',
   ])('blocks %s', (ip) => expect(isBlockedAddress(ip)).toBe(true));
 

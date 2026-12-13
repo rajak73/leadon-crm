@@ -33,7 +33,7 @@ You need Node 22 or newer, pnpm 9 (`corepack enable`) and PostgreSQL 16 running 
 
 ```bash
 pnpm install
-cp .env.example .env            # the defaults work for local development
+cp .env.example .env            # the defaults work for local development (keep NODE_ENV=development)
 createdb leados_v2
 pnpm db:migrate                 # creates the tables
 pnpm db:seed -- --demo          # creates an admin account plus demo data (omit --demo for an empty CRM)
@@ -68,8 +68,33 @@ docker build -f infra/docker/api.Dockerfile -t leados .
 docker run -p 4000:4000 -e DATABASE_URL="postgresql://…" -e JWT_SECRET="$(openssl rand -base64 48)" leados
 ```
 
-Put it behind HTTPS and set `TRUST_PROXY=true` if a reverse proxy sits in front. See
+Put it behind HTTPS and set `TRUST_PROXY` if a reverse proxy sits in front (see below). See
 [`.env.example`](.env.example) for every setting.
+
+**Run one instance.** Background jobs (Instagram processing, auto-replies, task reminders), the
+row locks in `lib/lock.ts` and the rate-limit counters live in the process, so the API is designed
+for a single instance. Instagram webhook deliveries are stored in the database before they are
+acknowledged and replayed after a restart, so a deploy does not lose a DM or comment.
+
+**`NODE_ENV` must be `production` (or unset) on a server.** The development conveniences — a
+built-in JWT secret, accepting unsigned Instagram webhooks, the Instagram sandbox — are only
+enabled when `NODE_ENV` is explicitly `development` or `test`. If `NODE_ENV` is unset the API
+applies production rules: it refuses to start without `DATABASE_URL` and a `JWT_SECRET` of at
+least 32 characters.
+
+### Behind a proxy (`TRUST_PROXY`)
+
+Rate limits use the client IP for sign-in attempts and anonymous requests (signed-in requests are
+limited per user). Set `TRUST_PROXY` to the number of proxies in front of the API so it reads the
+right address from `X-Forwarded-For`:
+
+| Setup                                                     | `TRUST_PROXY` |
+| --------------------------------------------------------- | ------------- |
+| Render (or any single load balancer)                      | `1` or `true` |
+| Vercel serving the web app and rewriting `/api` to Render | `2`           |
+| Nothing in front (local)                                  | `false`       |
+
+In production the API logs a warning at start-up when `TRUST_PROXY` is not set.
 
 ### Render + Neon
 
@@ -89,9 +114,9 @@ Put it behind HTTPS and set `TRUST_PROXY=true` if a reverse proxy sits in front.
    | `JWT_SECRET`                                         | `openssl rand -base64 48`                                                      |
    | `ENCRYPTION_KEY`                                     | `openssl rand -base64 48` (encrypts the stored Instagram token)                |
    | `APP_ORIGIN`                                         | the service URL, e.g. `https://leados.onrender.com`                            |
-   | `TRUST_PROXY`                                        | `true`                                                                         |
+   | `TRUST_PROXY`                                        | `true` (`2` if a Vercel frontend rewrites `/api` here)                         |
    | `GROQ_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY` | optional, one AI key                                                           |
-   | `META_APP_SECRET`                                    | optional, Instagram app secret (webhook signatures)                            |
+   | `META_APP_SECRET`                                    | required for Instagram webhooks (unsigned webhooks are rejected in production) |
    | `META_WEBHOOK_VERIFY_TOKEN`                          | optional, any random string                                                    |
    | `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET`          | optional, enables "Connect with Instagram" (sign-in instead of a pasted token) |
 
@@ -128,13 +153,26 @@ docs/API.md      API reference
 
 If you prefer splitting the frontend and backend instead of running the single Docker container:
 
-**1. Backend API (Render Node Service):**
+**1. Backend API (Render Node service):**
 
 - **Root Directory:** _(leave blank)_
 - **Build Command:** `pnpm install --prod=false && pnpm build --filter=@leados/server`
-- **Start Command:** `pnpm start`
+- **Start Command:** `node server/dist/scripts/migrate.js && pnpm start` (applies pending
+  migrations, then starts the API; the Docker image does the same on every start)
+- **Health check path:** `/api/health`
+- **Environment variables:** the same as in the Render + Neon table above, plus:
+
+  | Key           | Value                                                                         |
+  | ------------- | ----------------------------------------------------------------------------- |
+  | `NODE_ENV`    | `production` (a Node service does not set it for you)                         |
+  | `JWT_SECRET`  | `openssl rand -base64 48`; the API refuses to start without 32+ characters    |
+  | `TRUST_PROXY` | `2` (Vercel's rewrite and Render's load balancer both sit in front)           |
+  | `APP_ORIGIN`  | the Vercel URL, e.g. `https://your-app.vercel.app` (users open the app there) |
 
 **2. Frontend (Vercel):**
 
 - **Root Directory:** `client`
 - **Build & Install Commands:** _(leave as default)_
+- [`client/vercel.json`](client/vercel.json) rewrites `/api/*` to
+  `https://leadon-crm.onrender.com`. Vercel rewrites cannot read environment variables, so
+  change that URL to your Render service before deploying.

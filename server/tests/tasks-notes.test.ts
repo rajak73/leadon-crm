@@ -162,6 +162,34 @@ describe('tasks', () => {
       (await api(app, member).get('/notifications/unread-count').expect(200)).body.data.count,
     ).toBe(0);
   });
+
+  it('reminds the new assignee after a reassignment', async () => {
+    const other = await createMember(app, admin, 'Ravi');
+    await prisma.notification.deleteMany({});
+    const task = (
+      await api(app, admin)
+        .post('/tasks', {
+          title: 'Handover',
+          assignedToId: member.userId,
+          dueDate: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+        })
+        .expect(201)
+    ).body.data;
+    await sendTaskReminders();
+    expect(
+      await prisma.notification.count({
+        where: { userId: member.userId, type: 'TASK_DUE', entityId: task.id },
+      }),
+    ).toBe(1);
+
+    await api(app, admin).patch(`/tasks/${task.id}`, { assignedToId: other.userId }).expect(200);
+    await sendTaskReminders();
+    expect(
+      await prisma.notification.count({
+        where: { userId: other.userId, type: 'TASK_DUE', entityId: task.id },
+      }),
+    ).toBe(1);
+  });
 });
 
 describe('notes', () => {

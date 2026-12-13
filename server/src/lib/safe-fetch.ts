@@ -22,6 +22,9 @@ blocked.addSubnet('192.0.0.0', 24, 'ipv4');
 blocked.addSubnet('192.168.0.0', 16, 'ipv4');
 blocked.addSubnet('198.18.0.0', 15, 'ipv4'); // benchmarking
 blocked.addSubnet('224.0.0.0', 4, 'ipv4'); // multicast
+blocked.addSubnet('192.0.2.0', 24, 'ipv4'); // documentation (TEST-NET-1)
+blocked.addSubnet('198.51.100.0', 24, 'ipv4'); // documentation (TEST-NET-2)
+blocked.addSubnet('203.0.113.0', 24, 'ipv4'); // documentation (TEST-NET-3)
 blocked.addSubnet('240.0.0.0', 4, 'ipv4'); // reserved + broadcast
 // IPv6
 blocked.addAddress('::', 'ipv6');
@@ -30,6 +33,11 @@ blocked.addSubnet('fc00::', 7, 'ipv6'); // unique local
 blocked.addSubnet('fe80::', 10, 'ipv6'); // link-local
 blocked.addSubnet('ff00::', 8, 'ipv6'); // multicast
 blocked.addSubnet('64:ff9b::', 96, 'ipv6'); // NAT64 (maps onto IPv4)
+blocked.addSubnet('64:ff9b:1::', 48, 'ipv6'); // local-use NAT64
+blocked.addSubnet('2002::', 16, 'ipv6'); // 6to4 (embeds an IPv4 address, private ones included)
+blocked.addSubnet('2001::', 32, 'ipv6'); // Teredo (tunnels to an embedded IPv4 address)
+blocked.addSubnet('2001:db8::', 32, 'ipv6'); // documentation
+blocked.addSubnet('100::', 64, 'ipv6'); // discard-only
 
 export function isBlockedAddress(address: string): boolean {
   const family = net.isIP(address);
