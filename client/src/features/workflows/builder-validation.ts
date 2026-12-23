@@ -96,37 +96,42 @@ export function normaliseErrorKey(key: string, state: BuilderState): string {
 const ZOD_DEFAULT =
   /^(String must|Number must|Array must|Expected|Required|Invalid|Too (small|big))/;
 
-function friendly(issue: z.ZodIssue): string {
+function friendly(issue: z.core.$ZodIssue): string {
   if (issue.message && !ZOD_DEFAULT.test(issue.message)) return issue.message;
   switch (issue.code) {
     case 'too_small':
-      if (issue.type === 'string' && Number(issue.minimum) <= 1) return 'This field is required';
-      if (issue.type === 'number') return `Must be ${String(issue.minimum)} or more`;
+      if (issue.origin === 'string' && Number(issue.minimum) <= 1) return 'This field is required';
+      if (issue.origin === 'number') return `Must be ${String(issue.minimum)} or more`;
       return issue.message;
     case 'too_big':
-      if (issue.type === 'number') return `Must be ${String(issue.maximum)} or less`;
-      if (issue.type === 'string') return `Must be ${String(issue.maximum)} characters or fewer`;
+      if (issue.origin === 'number') return `Must be ${String(issue.maximum)} or less`;
+      if (issue.origin === 'string') return `Must be ${String(issue.maximum)} characters or fewer`;
       return issue.message;
     case 'not_multiple_of':
       return 'Use a whole number';
     case 'invalid_type':
-      return issue.received === 'nan' ? 'Enter a number' : 'This field is required';
-    case 'invalid_enum_value':
+      return /received NaN/.test(issue.message) ? 'Enter a number' : 'This field is required';
+    case 'invalid_value':
       return 'Choose an option';
-    case 'invalid_string':
+    case 'invalid_format':
       return issue.message === 'Invalid id' ? 'Choose a person' : issue.message;
     default:
       return issue.message === 'Invalid id' ? 'Choose a person' : issue.message;
   }
 }
 
-/** Unions report one issue per branch; keep the branch that got furthest. */
-function flattenIssues(issues: z.ZodIssue[]): z.ZodIssue[] {
+/**
+ * Unions report one issue list per branch, with paths relative to the union; keep the branch that
+ * got furthest (skipping branches whose literal tag didn't match) and make its paths absolute.
+ */
+function flattenIssues(issues: z.core.$ZodIssue[]): z.core.$ZodIssue[] {
   return issues.flatMap((issue) => {
     if (issue.code !== 'invalid_union') return [issue];
-    const branches = issue.unionErrors
-      .map((e) => flattenIssues(e.issues))
-      .filter((b) => !b.some((x) => x.code === 'invalid_literal'))
+    const branches = issue.errors
+      .map((branch) =>
+        flattenIssues(branch.map((x) => ({ ...x, path: [...issue.path, ...x.path] }))),
+      )
+      .filter((b) => !b.some((x) => x.code === 'invalid_value' && x.values.length === 1))
       .sort((a, b) => a.length - b.length);
     return branches[0] ?? [issue];
   });
