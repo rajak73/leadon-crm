@@ -111,12 +111,7 @@ export async function logoutRequest(): Promise<void> {
 // ─── Requests ────────────────────────────────────────────────────────────────
 
 export type QueryValue =
-  | string
-  | number
-  | boolean
-  | null
-  | undefined
-  | ReadonlyArray<string | number>;
+  string | number | boolean | null | undefined | ReadonlyArray<string | number>;
 export type QueryParams = Record<string, QueryValue>;
 
 export function buildQuery(params?: QueryParams): string {

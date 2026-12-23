@@ -496,7 +496,7 @@ export const workflowActionSchema = z.discriminatedUnion('type', [
         .string()
         .url('Enter a valid URL')
         .refine((u) => u.startsWith('https://'), 'The URL must start with https://'),
-      headers: z.record(z.string().max(500)).default({}),
+      headers: z.record(z.string(), z.string().max(500)).default({}),
     }),
   }),
 ]);
@@ -514,7 +514,7 @@ export const workflowDefinitionSchema = z.object({
   trigger: z.object({
     type: z.enum(WORKFLOW_TRIGGERS),
     // e.g. LEAD_STATUS_CHANGED: { toStatus: 'QUALIFIED' }; DEAL_STAGE_MOVED: { stageId }
-    config: z.record(z.union([z.string(), z.number(), z.boolean()])).default({}),
+    config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
   }),
   conditions: z.array(conditionSchema).max(20).default([]), // AND-ed together
   actions: z.array(workflowActionSchema).min(1, 'Add at least one action').max(10),
