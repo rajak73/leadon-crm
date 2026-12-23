@@ -14,7 +14,7 @@ import {
 import { ACCESS_TOKEN_TTL_SECONDS, signAccessToken } from '../../lib/auth.js';
 import { AppError, conflict, fieldError, notFound, unauthorized } from '../../lib/errors.js';
 import { getDummyHash, hashPassword, verifyPassword } from '../../lib/password.js';
-import { lockTx, prisma } from '../../lib/prisma.js';
+import { lockTx, prisma, type Tx } from '../../lib/prisma.js';
 import { toUser } from '../../lib/serializers.js';
 import { createDefaultPipeline } from '../pipelines/index.js';
 import { SETTINGS_ID } from '../settings/index.js';
@@ -44,9 +44,10 @@ function accessSession(user: UserRow, family: string): AuthSession {
 async function startSession(
   user: UserRow,
   family: string = crypto.randomUUID(),
+  db: Tx = prisma,
 ): Promise<IssuedSession> {
   const refreshToken = newToken();
-  await prisma.refreshToken.create({
+  await db.refreshToken.create({
     data: {
       userId: user.id,
       tokenHash: hashToken(refreshToken),
@@ -148,6 +149,10 @@ const SESSION_EXPIRED = 'Your session has expired. Please sign in again.';
  * concurrent refreshes can't both rotate it. The loser — or any reuse within the 30 s grace
  * window — gets a fresh access token for the same session and leaves the cookie alone (the
  * winner already set it; tabs share cookies). Reuse after the window revokes the family.
+ *
+ * The claim and the new token are written in one transaction. A concurrent refresh of the same
+ * token then waits on the row lock until the winner commits, so it always finds the new token
+ * when it checks that the family is still alive, instead of revoking the family by mistake.
  */
 export async function refresh(rawToken: string | undefined): Promise<IssuedSession> {
   if (!rawToken) throw unauthorized(SESSION_EXPIRED);
@@ -162,11 +167,14 @@ export async function refresh(rawToken: string | undefined): Promise<IssuedSessi
     throw unauthorized(SESSION_EXPIRED);
   }
 
-  const claimed = await prisma.refreshToken.updateMany({
-    where: { id: token.id, usedAt: null },
-    data: { usedAt: now },
+  const rotated = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.refreshToken.updateMany({
+      where: { id: token.id, usedAt: null },
+      data: { usedAt: now },
+    });
+    return claimed.count === 1 ? startSession(token.user, token.family, tx) : null;
   });
-  if (claimed.count === 1) return startSession(token.user, token.family);
+  if (rotated) return rotated;
 
   const usedAt = (
     await prisma.refreshToken.findUnique({ where: { id: token.id }, select: { usedAt: true } })
