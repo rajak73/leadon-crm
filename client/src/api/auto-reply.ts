@@ -26,8 +26,7 @@ export function useUpdateAutoReplySettings() {
 }
 
 export type AutoReplyTestResult =
-  | { kind: 'dm'; preview: AiReplyPreview }
-  | { kind: 'comment'; preview: CommentReplyPreview };
+  { kind: 'dm'; preview: AiReplyPreview } | { kind: 'comment'; preview: CommentReplyPreview };
 
 /** Try the AI with a sample message. Nothing is stored or sent. */
 export function useTestAutoReply() {

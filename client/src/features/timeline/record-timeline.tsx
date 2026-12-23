@@ -13,8 +13,7 @@ import { NoteComposer } from './note-composer';
 import { NoteItem } from './note-item';
 
 type Entry =
-  | { kind: 'note'; at: string; note: Note }
-  | { kind: 'activity'; at: string; activity: Activity };
+  { kind: 'note'; at: string; note: Note } | { kind: 'activity'; at: string; activity: Activity };
 
 /** Where an Instagram activity links to, from the metadata the API records. */
 export function instagramLink(activity: Activity): { to: string; label: string } | null {
