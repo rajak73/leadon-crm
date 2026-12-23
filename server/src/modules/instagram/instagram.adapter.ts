@@ -50,14 +50,7 @@ export interface InstagramAdapter {
 // ─── Errors ──────────────────────────────────────────────────────────────────
 
 export type GraphErrorKind =
-  | 'auth'
-  | 'window'
-  | 'unavailable'
-  | 'rate_limit'
-  | 'permission'
-  | 'invalid'
-  | 'network'
-  | 'other';
+  'auth' | 'window' | 'unavailable' | 'rate_limit' | 'permission' | 'invalid' | 'network' | 'other';
 
 /** A Graph API failure with a message that is safe to show to users. */
 export class GraphError extends Error {

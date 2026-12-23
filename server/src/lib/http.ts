@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { type PageMeta, idParamSchema } from '@leados/shared';
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { ZodType } from 'zod';
 import { notFound } from './errors.js';
 
 export function ok<T>(res: Response, data: T, meta?: PageMeta, status = 200): void {
@@ -16,16 +16,12 @@ export function pageMeta(page: number, limit: number, total: number): PageMeta {
 }
 
 /** Parses input with a shared zod schema; ZodErrors become 422 responses in the error handler. */
-export function parse<Output, Input>(
-  schema: ZodType<Output, ZodTypeDef, Input>,
-  data: unknown,
-): Output {
+export function parse<Output, Input>(schema: ZodType<Output, Input>, data: unknown): Output {
   return schema.parse(data);
 }
 
-export const body = <O, I>(schema: ZodType<O, ZodTypeDef, I>, req: Request): O =>
-  schema.parse(req.body ?? {});
-export const query = <O, I>(schema: ZodType<O, ZodTypeDef, I>, req: Request): O =>
+export const body = <O, I>(schema: ZodType<O, I>, req: Request): O => schema.parse(req.body ?? {});
+export const query = <O, I>(schema: ZodType<O, I>, req: Request): O =>
   schema.parse(req.query ?? {});
 
 /** Route `:id` param. A malformed id can't match anything, so it's a 404, not a validation error. */
