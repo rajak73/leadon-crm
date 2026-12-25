@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import type { Lead } from '@leados/shared';
 import { ScoreBadge } from '@/components/domain/badges';
+import { PhoneActions } from '@/components/domain/phone-actions';
 import { RelativeTime } from '@/components/domain/relative-time';
 import { Checkbox } from '@/components/ui/checkbox';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
@@ -157,7 +158,10 @@ export function LeadCards({ leads, selection }: Pick<LeadsTableProps, 'leads' | 
                       leadSourceLabels[lead.source]}
                   </p>
                 </div>
-                <ScoreBadge score={lead.aiScore} />
+                <div className="flex shrink-0 items-center gap-1">
+                  {lead.phone && <PhoneActions phone={lead.phone} firstName={lead.firstName} />}
+                  <ScoreBadge score={lead.aiScore} />
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <LeadStatusControl lead={lead} />

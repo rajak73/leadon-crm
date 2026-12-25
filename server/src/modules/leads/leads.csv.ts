@@ -2,14 +2,20 @@ import crypto from 'node:crypto';
 import { parse as parseCsv } from 'csv-parse/sync';
 import { stringify } from 'csv-stringify/sync';
 import type { Prisma } from '@prisma/client';
-import { ErrorCode, createLeadSchema, type ImportResult, type LeadListQuery } from '@leados/shared';
+import {
+  ErrorCode,
+  createLeadSchema,
+  phoneKey,
+  type ImportResult,
+  type LeadListQuery,
+} from '@leados/shared';
 import type { Actor } from '../../lib/auth.js';
 import { AppError } from '../../lib/errors.js';
 import { emitAll } from '../../lib/events.js';
 import { LEAD_SOURCE_LABEL, LEAD_STATUS_LABEL, fullName } from '../../lib/labels.js';
 import { prisma } from '../../lib/prisma.js';
 import { asTags } from '../../lib/serializers.js';
-import { buildLeadWhere, leadOrderBy, type LeadFilters } from './leads.service.js';
+import { PHONE_KEY_SQL, buildLeadWhere, leadOrderBy, type LeadFilters } from './leads.service.js';
 
 export const MAX_IMPORT_ROWS = 5000;
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
@@ -87,8 +93,9 @@ export async function importLeads(actor: Actor, file: Buffer): Promise<ImportRes
   }
 
   const result: ImportResult = { total: data.length, created: 0, skipped: 0, errors: [] };
-  const candidates: Array<{ row: number; lead: Prisma.LeadCreateManyInput }> = [];
+  const candidates: Array<{ key: string | null; lead: Prisma.LeadCreateManyInput }> = [];
   const seenEmails = new Set<string>();
+  const seenPhones = new Set<string>();
 
   data.forEach((cells, index) => {
     const row = index + 1;
@@ -147,15 +154,15 @@ export async function importLeads(actor: Actor, file: Buffer): Promise<ImportRes
       result.errors.push({ row, message: 'Status: leads can’t be imported as Lost' });
       return;
     }
-    if (lead.email) {
-      if (seenEmails.has(lead.email)) {
-        result.skipped++;
-        return;
-      }
-      seenEmails.add(lead.email);
+    const key = lead.phone ? phoneKey(lead.phone) : null;
+    if ((lead.email && seenEmails.has(lead.email)) || (key && seenPhones.has(key))) {
+      result.skipped++;
+      return;
     }
+    if (lead.email) seenEmails.add(lead.email);
+    if (key) seenPhones.add(key);
     candidates.push({
-      row,
+      key,
       lead: {
         id: crypto.randomUUID(),
         firstName: lead.firstName,
@@ -171,7 +178,7 @@ export async function importLeads(actor: Actor, file: Buffer): Promise<ImportRes
     });
   });
 
-  // Skip emails that already exist (one query per chunk, not per row).
+  // Skip emails and phone numbers that already exist (one query per chunk, not per row).
   const emails = [...seenEmails];
   const existing = new Set<string>();
   for (let i = 0; i < emails.length; i += CHUNK) {
@@ -181,8 +188,15 @@ export async function importLeads(actor: Actor, file: Buffer): Promise<ImportRes
     });
     found.forEach((f) => f.email && existing.add(f.email));
   }
+  const phoneRows = seenPhones.size
+    ? await prisma.$queryRaw<Array<{ key: string }>>`
+        SELECT ${PHONE_KEY_SQL} AS key FROM "Lead"
+        WHERE "deletedAt" IS NULL AND ${PHONE_KEY_SQL} = ANY(${[...seenPhones]})`
+    : [];
+  const existingPhones = new Set(phoneRows.map((r) => r.key));
   const toCreate = candidates
     .filter((c) => !(c.lead.email && existing.has(c.lead.email)))
+    .filter((c) => !(c.key && existingPhones.has(c.key)))
     .map((c) => c.lead);
   result.skipped += candidates.length - toCreate.length;
 

@@ -1,17 +1,19 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notify } from '@/lib/toast';
 import type { z } from 'zod';
-import type {
-  AiScore,
-  BulkLeadsInput,
-  Contact,
-  convertLeadSchema,
-  createLeadSchema,
-  Deal,
-  ImportResult,
-  Lead,
-  LeadDetail,
-  updateLeadSchema,
+import {
+  phoneKey,
+  type AiScore,
+  type BulkLeadsInput,
+  type Contact,
+  type convertLeadSchema,
+  type createLeadSchema,
+  type Deal,
+  type ImportResult,
+  type Lead,
+  type LeadDetail,
+  type LeadRef,
+  type updateLeadSchema,
 } from '@leados/shared';
 import { api, type Paged, type QueryParams } from '@/lib/api-client';
 import { qk } from '@/lib/query-keys';
@@ -46,6 +48,17 @@ export function useLeadTags() {
     queryKey: qk.leads.tags(),
     queryFn: () => api.get<string[]>('/leads/tags'),
     staleTime: 60_000,
+  });
+}
+
+/** Other leads with the same phone number, ignoring formatting and the +91 or 0 prefix. */
+export function useLeadsByPhone(phone: string, exceptId?: string) {
+  const key = phoneKey(phone);
+  return useQuery({
+    queryKey: qk.leads.byPhone(key ?? '', exceptId),
+    queryFn: ({ signal }) => api.get<LeadRef[]>('/leads/by-phone', { phone, exceptId }, signal),
+    enabled: key !== null,
+    staleTime: 30_000,
   });
 }
 
