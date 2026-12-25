@@ -105,7 +105,8 @@ export function createApp(options: AppOptions = {}): Express {
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"], // Radix/Recharts set inline styles
           fontSrc: ["'self'", 'data:'],
-          imgSrc: ["'self'", 'data:'],
+          // Instagram avatars, DM photos and post thumbnails load from Meta's CDNs.
+          imgSrc: ["'self'", 'data:', 'https:'],
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
