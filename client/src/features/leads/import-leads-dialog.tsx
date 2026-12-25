@@ -133,7 +133,7 @@ export function ImportLeadsDialog({
     >
       <DialogContent
         title="Import leads"
-        description="Upload a CSV with a header row. Duplicate emails are skipped."
+        description="Upload a CSV with a header row. Rows with an email or phone number you already have are skipped."
         footer={
           result ? (
             <>

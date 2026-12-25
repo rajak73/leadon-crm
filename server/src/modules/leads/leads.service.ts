@@ -1,4 +1,5 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { phoneKey } from '@leados/shared';
 import type {
   BulkLeadsInput,
   Contact,
@@ -8,6 +9,7 @@ import type {
   Lead,
   LeadDetail,
   LeadListQuery,
+  LeadRef,
   LeadStatus,
   PageMeta,
   UpdateLeadInput,
@@ -155,6 +157,20 @@ export async function getLeadDetail(id: string): Promise<LeadDetail> {
     openTaskCount,
     deals: deals.map(toDealSummary),
   };
+}
+
+/** phoneKey() of the "phone" column, in SQL. */
+export const PHONE_KEY_SQL = Prisma.sql`right(regexp_replace(phone, '[^0-9]', '', 'g'), 10)`;
+
+/** Active leads whose number matches `phone` (see phoneKey), oldest first. */
+export async function findLeadsByPhone(phone: string, exceptId?: string): Promise<LeadRef[]> {
+  const key = phoneKey(phone);
+  if (!key) return [];
+  return prisma.$queryRaw<LeadRef[]>`
+    SELECT id, "firstName", "lastName" FROM "Lead"
+    WHERE "deletedAt" IS NULL AND ${PHONE_KEY_SQL} = ${key}
+      ${exceptId ? Prisma.sql`AND id <> ${exceptId}` : Prisma.empty}
+    ORDER BY "createdAt" LIMIT 5`;
 }
 
 async function assertEmailUnique(

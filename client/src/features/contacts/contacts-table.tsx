@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import type { Contact } from '@leados/shared';
+import { PhoneActions } from '@/components/domain/phone-actions';
 import { RelativeTime } from '@/components/domain/relative-time';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
@@ -67,7 +68,16 @@ export function ContactsTable({ contacts, sortBy, sortOrder, onSort }: ContactsT
                 <p className="truncate text-fg">{c.company ?? '—'}</p>
                 {c.jobTitle && <p className="truncate type-small text-fg-muted">{c.jobTitle}</p>}
               </TD>
-              <TD className="whitespace-nowrap type-small text-fg-muted">{c.phone ?? '—'}</TD>
+              <TD className="whitespace-nowrap type-small text-fg-muted">
+                {c.phone ? (
+                  <span className="flex items-center gap-1">
+                    {c.phone}
+                    <PhoneActions phone={c.phone} firstName={c.firstName} />
+                  </span>
+                ) : (
+                  '—'
+                )}
+              </TD>
               <TD className="max-w-44">
                 <OwnerCell user={c.assignedTo} />
               </TD>
@@ -90,9 +100,12 @@ export function ContactCards({ contacts }: { contacts: Contact[] }) {
     <ul className="flex flex-col divide-y divide-border md:hidden">
       {contacts.map((c) => (
         <li key={c.id} className="flex flex-col gap-1.5 px-4 py-3">
-          <Link to={`/contacts/${c.id}`} className="truncate font-medium text-fg hover:underline">
-            {personName(c)}
-          </Link>
+          <div className="flex items-center justify-between gap-2">
+            <Link to={`/contacts/${c.id}`} className="truncate font-medium text-fg hover:underline">
+              {personName(c)}
+            </Link>
+            {c.phone && <PhoneActions phone={c.phone} firstName={c.firstName} />}
+          </div>
           <p className="truncate type-small text-fg-muted">
             {[c.jobTitle, c.company].filter(Boolean).join(' at ') || c.email || '—'}
           </p>
