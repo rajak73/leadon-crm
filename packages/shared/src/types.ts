@@ -217,14 +217,7 @@ export interface Notification {
   title: string;
   body: string;
   entityType:
-    | 'lead'
-    | 'contact'
-    | 'deal'
-    | 'task'
-    | 'ig_conversation'
-    | 'ig_comment'
-    | 'instagram'
-    | null;
+    'lead' | 'contact' | 'deal' | 'task' | 'ig_conversation' | 'ig_comment' | 'instagram' | null;
   entityId: string | null;
   readAt: ISODate | null;
   createdAt: ISODate;

@@ -28,15 +28,15 @@
     "prepare": "husky || true"
   },
   "devDependencies": {
-    "@eslint/js": "^9.13.0",
+    "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
-    "eslint-config-prettier": "^9.1.0",
-    "husky": "^9.1.6",
-    "lint-staged": "^15.2.10",
-    "prettier": "^3.3.3",
-    "turbo": "^2.2.3",
-    "typescript": "^5.8.0",
-    "typescript-eslint": "^8.75.0"
+    "eslint-config-prettier": "^9.1.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0"
   },
   "lint-staged": {
     "*.{ts,tsx,js,json,md}": "prettier --write"
@@ -44,7 +44,8 @@
   "pnpm": {
     "overrides": {
       "deepmerge-ts": "^8.0.0",
-      "effect": "^3.22.1"
+      "effect": ">=3.22.1 <4",
+      "vitest>vite": "^6.4.6"
     }
   }
 }

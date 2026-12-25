@@ -110,29 +110,28 @@ function friendly(issue: z.core.$ZodIssue): string {
     case 'not_multiple_of':
       return 'Use a whole number';
     case 'invalid_type':
-      // zod 4 adds `received: 'NaN'` when a number input couldn't be read.
-      return (issue as { received?: unknown }).received === 'NaN'
-        ? 'Enter a number'
-        : 'This field is required';
+      return /received NaN/.test(issue.message) ? 'Enter a number' : 'This field is required';
     case 'invalid_value':
-      // Enums list their options; a literal (one allowed value) keeps its own message.
-      return isLiteralMismatch(issue) ? issue.message : 'Choose an option';
+      return 'Choose an option';
+    case 'invalid_format':
+      return issue.message === 'Invalid id' ? 'Choose a person' : issue.message;
     default:
       return issue.message === 'Invalid id' ? 'Choose a person' : issue.message;
   }
 }
 
-/** A failed z.literal(): zod 4 reports it as invalid_value with a single allowed value. */
-const isLiteralMismatch = (issue: z.core.$ZodIssue) =>
-  issue.code === 'invalid_value' && issue.values.length === 1;
-
-/** Unions report one issue per branch; keep the branch that got furthest. */
+/**
+ * Unions report one issue list per branch, with paths relative to the union; keep the branch that
+ * got furthest (skipping branches whose literal tag didn't match) and make its paths absolute.
+ */
 function flattenIssues(issues: z.core.$ZodIssue[]): z.core.$ZodIssue[] {
   return issues.flatMap((issue) => {
     if (issue.code !== 'invalid_union') return [issue];
     const branches = issue.errors
-      .map((e) => flattenIssues(e))
-      .filter((b) => !b.some(isLiteralMismatch))
+      .map((branch) =>
+        flattenIssues(branch.map((x) => ({ ...x, path: [...issue.path, ...x.path] }))),
+      )
+      .filter((b) => !b.some((x) => x.code === 'invalid_value' && x.values.length === 1))
       .sort((a, b) => a.length - b.length);
     return branches[0] ?? [issue];
   });
