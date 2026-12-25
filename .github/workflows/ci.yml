@@ -48,3 +48,10 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm audit --audit-level=high --prod
+
+  # Builds the production image so path mistakes in the Dockerfile fail here, not on deploy.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f infra/docker/api.Dockerfile -t leados:ci .

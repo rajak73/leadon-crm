@@ -5,6 +5,7 @@ import { decryptSecret } from '../src/lib/crypto.js';
 import { GraphError, sandboxAdapter } from '../src/modules/instagram/instagram.adapter.js';
 import { refreshTokenIfNeeded, simulatedIgsid } from '../src/modules/instagram/index.js';
 import { connectFromEnv } from '../src/modules/instagram/instagram.account.js';
+import { replayPendingDeliveries } from '../src/modules/instagram/instagram.deliveries.js';
 import { api, createMember, flush, prisma, setupAdmin, testApp, type Session } from './helpers.js';
 import {
   OUR_ID,
@@ -92,6 +93,80 @@ describe('webhook endpoint', () => {
     await post().send(raw).expect(200);
     env.INSTAGRAM_TEST_MODE = false;
     await post().send(raw).expect(401);
+  });
+
+  it('never accepts unsigned requests outside development/test, even in test mode', async () => {
+    env.META_APP_SECRET = undefined;
+    const before = env.NODE_ENV;
+    env.NODE_ENV = 'production';
+    try {
+      const raw = JSON.stringify(dmPayload('102', 'unsigned in production'));
+      await request(app)
+        .post('/api/webhooks/instagram')
+        .set('content-type', 'application/json')
+        .send(raw)
+        .expect(401);
+    } finally {
+      env.NODE_ENV = before;
+    }
+  });
+});
+
+describe('durable webhook deliveries', () => {
+  const waitForProcessed = async (id: string) => {
+    for (let i = 0; i < 50; i++) {
+      await flush();
+      const row = await prisma.igWebhookDelivery.findUniqueOrThrow({ where: { id } });
+      if (row.processedAt) return row;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error('delivery was never marked processed');
+  };
+
+  it('stores a verified delivery before acknowledging it and marks it processed', async () => {
+    await prisma.igWebhookDelivery.deleteMany({});
+    await deliver(app, dmPayload('110', 'stored first'));
+    const [row] = await prisma.igWebhookDelivery.findMany();
+    expect(row).toBeDefined();
+    const done = await waitForProcessed(row!.id);
+    expect(done.attempts).toBe(1);
+    expect(await prisma.igConversation.count({ where: { igsid: '110' } })).toBe(1);
+  });
+
+  it('answers 500 (so Meta retries) when the delivery cannot be stored', async () => {
+    // Make the write fail for real: the table is briefly unavailable.
+    await prisma.$executeRawUnsafe(
+      'ALTER TABLE "IgWebhookDelivery" RENAME TO "IgWebhookDeliveryAway"',
+    );
+    try {
+      const raw = JSON.stringify(dmPayload('111', 'not stored'));
+      await request(app)
+        .post('/api/webhooks/instagram')
+        .set('content-type', 'application/json')
+        .set('x-hub-signature-256', sign(raw))
+        .send(raw)
+        .expect(500);
+    } finally {
+      await prisma.$executeRawUnsafe(
+        'ALTER TABLE "IgWebhookDeliveryAway" RENAME TO "IgWebhookDelivery"',
+      );
+    }
+    await flush();
+    expect(await prisma.igConversation.count({ where: { igsid: '111' } })).toBe(0);
+  });
+
+  it('replays a delivery that was stored but never processed (e.g. a restart)', async () => {
+    await prisma.igWebhookDelivery.deleteMany({});
+    const stored = await prisma.igWebhookDelivery.create({
+      data: { payload: dmPayload('112', 'survived a restart') as object },
+    });
+    expect(await replayPendingDeliveries(0)).toBe(1);
+    await flush();
+    const row = await waitForProcessed(stored.id);
+    expect(row.processedAt).not.toBeNull();
+    expect(await prisma.igConversation.count({ where: { igsid: '112' } })).toBe(1);
+    // Replaying again is a no-op: processed deliveries are skipped.
+    expect(await replayPendingDeliveries(0)).toBe(0);
   });
 });
 
