@@ -198,6 +198,11 @@ export const leadListQuerySchema = paginationSchema.extend({
 });
 export type LeadListQuery = z.infer<typeof leadListQuerySchema>;
 
+export const phoneLookupQuerySchema = z.object({
+  phone: z.string().trim().min(1).max(20),
+  exceptId: id.optional(),
+});
+
 export const convertLeadSchema = z.object({
   createDeal: z.boolean().default(false),
   dealTitle: optionalText(200),

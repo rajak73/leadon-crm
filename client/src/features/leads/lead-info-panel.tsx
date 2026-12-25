@@ -1,5 +1,6 @@
 import { createLeadSchema, LEAD_SOURCES, type LeadDetail, type LeadSource } from '@leados/shared';
 import { useLeadTags, useUpdateLead, type LeadUpdate } from '@/api/leads';
+import { PhoneActions } from '@/components/domain/phone-actions';
 import { TagInput } from '@/components/domain/tag-input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -70,9 +71,10 @@ export function LeadInfoPanel({ lead }: { lead: LeadDetail }) {
             value={lead.phone ?? ''}
             display={
               lead.phone ? (
-                <a href={`tel:${lead.phone}`} className="text-primary-text hover:underline">
+                <span className="flex items-center gap-1">
                   {lead.phone}
-                </a>
+                  <PhoneActions phone={lead.phone} firstName={lead.firstName} />
+                </span>
               ) : (
                 <Empty />
               )

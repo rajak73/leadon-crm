@@ -6,6 +6,7 @@ import {
   convertLeadSchema,
   createLeadSchema,
   leadListQuerySchema,
+  phoneLookupQuerySchema,
   updateLeadSchema,
 } from '@leados/shared';
 import { actor } from '../../lib/auth.js';
@@ -18,6 +19,7 @@ import {
   convertLead,
   createLead,
   deleteLead,
+  findLeadsByPhone,
   getLeadDetail,
   listLeadTags,
   listLeads,
@@ -41,6 +43,11 @@ leadsRouter.post('/', async (req, res) =>
 );
 
 leadsRouter.get('/tags', async (_req, res) => ok(res, await listLeadTags()));
+
+leadsRouter.get('/by-phone', async (req, res) => {
+  const { phone, exceptId } = query(phoneLookupQuerySchema, req);
+  ok(res, await findLeadsByPhone(phone, exceptId));
+});
 
 leadsRouter.get('/export', async (req, res) => {
   const csv = await exportLeads(actor(req), query(leadListQuerySchema, req));

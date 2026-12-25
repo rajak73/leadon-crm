@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import { createLeadSchema, LEAD_SOURCES, type Lead } from '@leados/shared';
@@ -18,6 +18,7 @@ import { applyApiErrors } from '@/lib/forms';
 import { leadSourceLabels, leadStatusLabels } from '@/lib/labels';
 import { personName } from '@/lib/format';
 import { notify } from '@/lib/toast';
+import { SamePhoneNotice } from './same-phone-notice';
 
 type FormIn = z.input<typeof createLeadSchema>;
 type FormOut = z.output<typeof createLeadSchema>;
@@ -61,6 +62,7 @@ export function LeadFormDialog({ open, onOpenChange, lead, onCreated }: LeadForm
   const form = useForm<FormIn, unknown, FormOut>({ resolver: zodResolver(createLeadSchema) });
   const { register, control, handleSubmit, reset, setError, formState } = form;
   const { errors, isSubmitting } = formState;
+  const phone = useWatch({ control, name: 'phone' });
 
   useEffect(() => {
     if (!open) return;
@@ -141,6 +143,12 @@ export function LeadFormDialog({ open, onOpenChange, lead, onCreated }: LeadForm
             <FormField label="Phone" error={errors.phone?.message}>
               <Input type="tel" {...register('phone')} autoComplete="off" />
             </FormField>
+            <SamePhoneNotice
+              phone={typeof phone === 'string' ? phone : ''}
+              exceptId={lead?.id}
+              onOpen={() => onOpenChange(false)}
+              className="sm:col-span-2"
+            />
             <FormField label="Company" error={errors.company?.message} className="sm:col-span-2">
               <Input {...register('company')} autoComplete="off" />
             </FormField>

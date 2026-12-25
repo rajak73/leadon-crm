@@ -18,6 +18,8 @@ export const qk = {
     detail: (id: string) => ['leads', 'detail', id] as const,
     scores: (id: string) => ['leads', 'scores', id] as const,
     tags: () => ['leads', 'tags'] as const,
+    byPhone: (key: string, exceptId?: string) =>
+      ['leads', 'by-phone', key, exceptId ?? null] as const,
   },
   contacts: {
     all: ['contacts'] as const,
