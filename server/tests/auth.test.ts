@@ -216,6 +216,32 @@ describe('refresh tokens', () => {
     await refresh(rotated[0]!).expect(200);
   });
 
+  it('keeps the session when a second refresh arrives while the first is still saving its new token', async () => {
+    const s = await login(app, 'admin@example.com');
+    // Make storing the rotated token slow, so the second refresh lands in that gap every time.
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION slow_refresh_token_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN PERFORM pg_sleep(0.3); RETURN NEW; END $$`);
+    await prisma.$executeRawUnsafe(`
+      CREATE TRIGGER slow_refresh_token_insert BEFORE INSERT ON "RefreshToken"
+      FOR EACH ROW EXECUTE FUNCTION slow_refresh_token_insert()`);
+    try {
+      const first = refresh(s.cookie).then((res) => res);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const second = await refresh(s.cookie);
+      const firstRes = await first;
+      expect([firstRes.status, second.status]).toEqual([200, 200]);
+      expect(cookieFrom(second)).toBe('');
+      await prisma.$executeRawUnsafe(`DROP TRIGGER slow_refresh_token_insert ON "RefreshToken"`);
+      await refresh(cookieFrom(firstRes)).expect(200);
+    } finally {
+      await prisma.$executeRawUnsafe(
+        `DROP TRIGGER IF EXISTS slow_refresh_token_insert ON "RefreshToken"`,
+      );
+      await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS slow_refresh_token_insert()`);
+    }
+  });
+
   it('revokes the whole family when an old token is reused after the grace window', async () => {
     const s = await login(app, 'admin@example.com');
     const first = await refresh(s.cookie).expect(200);
