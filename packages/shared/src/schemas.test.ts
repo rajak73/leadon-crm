@@ -21,6 +21,16 @@ describe('shared schemas', () => {
     expect(createPipelineSchema.safeParse(base).success).toBe(false);
   });
 
+  it('words unlabelled checks in plain English', () => {
+    const r = createLeadSchema.safeParse({ firstName: 'x'.repeat(101), source: 'NOPE' });
+    expect(r.success).toBe(false);
+    const messages = Object.fromEntries(r.error!.issues.map((i) => [i.path.join('.'), i.message]));
+    expect(messages).toEqual({
+      firstName: 'Must be 100 characters or fewer',
+      source: 'Choose an option',
+    });
+  });
+
   it('validates workflow action configs', () => {
     const ok = workflowDefinitionSchema.safeParse({
       trigger: { type: 'LEAD_CREATED' },
