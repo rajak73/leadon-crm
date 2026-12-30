@@ -39,7 +39,14 @@ automation. One deployment serves one company (it is not multi-tenant).
 
 ## Getting started
 
-You need Node 22 or newer, pnpm 9 (`corepack enable`) and PostgreSQL 16 running locally
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/rajak73/leadon-crm?quickstart=1)
+
+The quickest start is the dev container: open the repo in GitHub Codespaces (button above), or in
+VS Code with Dev Containers: Reopen in Container. It comes with Node 22, pnpm and Postgres 16,
+installs the dependencies, writes `.env` and migrates the database. Then run
+`pnpm db:seed -- --demo` and `pnpm dev`.
+
+To set it up on your own machine instead: you need Node 22 or newer, pnpm 9 (`corepack enable`) and PostgreSQL 16 running locally
 (e.g. `brew install postgresql@16 && brew services start postgresql@16`).
 
 ```bash
