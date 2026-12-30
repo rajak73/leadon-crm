@@ -67,7 +67,7 @@ export function BarListChart({
             <LabelList
               dataKey="value"
               position="right"
-              formatter={(v: number) => formatValue(v)}
+              formatter={(v) => (typeof v === 'number' ? formatValue(v) : v)}
               style={{ fill: 'var(--color-fg-muted)', fontSize: 12 }}
             />
           </Bar>
