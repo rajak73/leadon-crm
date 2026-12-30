@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { draftActionSchema, type IgMessage } from '@leados/shared';
 import { mockFetch } from '@/test/fetch-mock';
-import { Providers } from '@/test/utils';
+import { createTestQueryClient, Providers } from '@/test/utils';
 import { DraftCard, pendingDraft } from './draft-card';
 
 vi.mock('@/lib/toast', () => ({ notify: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
@@ -65,6 +65,23 @@ describe('DraftCard', () => {
     await user.click(screen.getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(api.bodies('POST', PATH)).toEqual([{ action: 'discard' }]));
     expect(draftActionSchema.safeParse(api.bodies('POST', PATH)[0]).success).toBe(true);
+  });
+
+  it('starts again from the text of a newer draft', async () => {
+    const user = userEvent.setup();
+    const client = createTestQueryClient();
+    const card = (d: IgMessage) => (
+      <Providers client={client}>
+        <DraftCard conversationId="c1" draft={d} canReply />
+      </Providers>
+    );
+    const { rerender } = render(card(draft));
+    const box = screen.getByRole('textbox', { name: 'Draft reply' });
+    await user.type(box, ' Thanks!');
+    expect(box).toHaveValue(`${draft.text} Thanks!`);
+
+    rerender(card({ ...draft, id: 'd2', text: 'Sunday at 4 works. Booked!' }));
+    expect(box).toHaveValue('Sunday at 4 works. Booked!');
   });
 
   it('finds the newest pending draft', () => {

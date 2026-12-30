@@ -24,6 +24,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { useDidOpen } from '@/hooks/use-did-open';
 import { errorMessage, isApiError } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/forms';
 import { notify } from '@/lib/toast';
@@ -66,10 +67,12 @@ export function PipelineEditorDialog({ open, onOpenChange, pipeline }: PipelineE
     keyName: 'key',
   });
 
+  const opened = useDidOpen(open);
+  if (opened) setServerError(null);
+
   useEffect(() => {
     if (!open) return;
     reset(formValuesFrom(pipeline ?? null));
-    setServerError(null);
   }, [open, pipeline, reset]);
 
   const sensors = useSensors(
