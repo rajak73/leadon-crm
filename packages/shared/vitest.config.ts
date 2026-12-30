@@ -16,7 +16,7 @@ export default defineConfig({
         lines: 95,
         functions: 95,
         statements: 95,
-        // Few branches in total (Vitest 5 counts 16), so leave room for a single one.
+        // Only a few dozen branches in total, so leave room for one or two.
         branches: 90,
       },
     },
