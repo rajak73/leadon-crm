@@ -64,17 +64,17 @@ where you create the admin account.
 
 ## Scripts
 
-| Command                                        | What it does                                                |
-| ---------------------------------------------- | ----------------------------------------------------------- |
-| `pnpm dev`                                     | Runs the API and web app with hot reload                    |
-| `pnpm build`                                   | Builds the shared package, the API and the web app          |
-| `pnpm start`                                   | Starts the production server (API + built web app)          |
-| `pnpm test`                                    | Runs all tests                                              |
-| `pnpm typecheck` / `pnpm lint` / `pnpm format` | Code checks                                                 |
-| `pnpm db:migrate`                              | Applies database migrations                                 |
-| `pnpm db:migrate:create`                       | Creates a migration after you change `prisma/schema.prisma` |
-| `pnpm db:seed`                                 | Creates the first admin (`-- --demo` adds sample data)      |
-| `pnpm db:studio`                               | Opens Prisma Studio to browse the data                      |
+| Command                                        | What it does                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`                                     | Runs the API and web app with hot reload                                                               |
+| `pnpm build`                                   | Builds the shared package, the API and the web app                                                     |
+| `pnpm start`                                   | Starts the built API; with `NODE_ENV=production` it also serves the built web app                      |
+| `pnpm test`                                    | Runs all tests (Postgres at `TEST_DATABASE_URL`, default `postgresql://localhost:5432/leados_v2_test`) |
+| `pnpm typecheck` / `pnpm lint` / `pnpm format` | Code checks                                                                                            |
+| `pnpm db:migrate`                              | Applies database migrations                                                                            |
+| `pnpm db:migrate:create`                       | Creates a migration after you change `prisma/schema.prisma`                                            |
+| `pnpm db:seed`                                 | Creates the first admin (`-- --demo` adds sample data)                                                 |
+| `pnpm db:studio`                               | Opens Prisma Studio to browse the data                                                                 |
 
 ## Deploying
 
