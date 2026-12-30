@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { UserSelect } from '@/components/domain/user-select';
 import { RecordPicker, type RecordRef } from '@/components/domain/record-picker';
+import { useDidOpen } from '@/hooks/use-did-open';
 import { personName, toDateInput } from '@/lib/format';
 import { applyApiErrors } from '@/lib/forms';
 import { notify } from '@/lib/toast';
@@ -59,6 +60,18 @@ export function DealFormDialog({
   const { register, control, handleSubmit, reset, setError, setValue, formState } = form;
   const { errors, isSubmitting } = formState;
 
+  const opened = useDidOpen(open);
+  if (opened) {
+    setLead(
+      deal?.lead ? { kind: 'lead', id: deal.lead.id, label: personName(deal.lead) } : defaultLead,
+    );
+    setContact(
+      deal?.contact
+        ? { kind: 'contact', id: deal.contact.id, label: personName(deal.contact) }
+        : defaultContact,
+    );
+  }
+
   useEffect(() => {
     if (!open) return;
     const pipeline = pipelines.find((p) => p.id === defaultPipelineId) ?? pipelines[0];
@@ -72,14 +85,6 @@ export function DealFormDialog({
       assignedToId: deal ? (deal.assignedTo?.id ?? null) : (user?.id ?? null),
       expectedCloseDate: toDateInput(deal?.expectedCloseDate),
     });
-    setLead(
-      deal?.lead ? { kind: 'lead', id: deal.lead.id, label: personName(deal.lead) } : defaultLead,
-    );
-    setContact(
-      deal?.contact
-        ? { kind: 'contact', id: deal.contact.id, label: personName(deal.contact) }
-        : defaultContact,
-    );
     // pipelines is intentionally read once per open
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, deal, reset]);

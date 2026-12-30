@@ -1,8 +1,9 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/input';
+import { useDidOpen } from '@/hooks/use-did-open';
 
 interface LostReasonDialogProps {
   open: boolean;
@@ -26,12 +27,11 @@ export function LostReasonDialog({
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (open) {
-      setReason('');
-      setError(undefined);
-    }
-  }, [open]);
+  const opened = useDidOpen(open);
+  if (opened) {
+    setReason('');
+    setError(undefined);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
