@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Briefcase, KanbanSquare, Plus } from 'lucide-react';
 import type { Pipeline } from '@leados/shared';
@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Select } from '@/components/ui/select';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
 import { useDocumentTitle } from '@/hooks/use-document-title';
+import { useSearchFlag } from '@/hooks/use-search-flag';
 import { useSession } from '@/providers/session';
 import { errorMessage } from '@/lib/api-client';
 import { formatMoney, pluralize } from '@/lib/format';
@@ -90,19 +91,9 @@ export default function PipelinePage() {
   const fallback: Pipeline | undefined = pipelines?.find((p) => p.isDefault) ?? pipelines?.[0];
   const selected = pipelines?.find((p) => p.id === requested) ?? fallback;
 
-  // `?new=1` (from quick actions) opens the dialog once, then tidies the URL.
-  useEffect(() => {
-    if (params.get('new') !== '1') return;
-    setDialogOpen(true);
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete('new');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [params, setParams]);
+  // `?new=1` (from quick actions) opens the dialog once.
+  const newRequested = useSearchFlag('new');
+  if (newRequested) setDialogOpen(true);
 
   function selectPipeline(id: string) {
     setParams(

@@ -72,9 +72,14 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Close the mobile drawer and start each page at the top on navigation.
-  useEffect(() => {
+  // Navigation closes the mobile drawer (during render, so it never shows over the new page)…
+  const [pathname, setPathname] = useState(location.pathname);
+  if (pathname !== location.pathname) {
+    setPathname(location.pathname);
     setMobileOpen(false);
+  }
+  // …and starts each page at the top.
+  useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [location.pathname]);
 

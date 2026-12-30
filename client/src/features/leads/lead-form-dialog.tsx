@@ -13,6 +13,7 @@ import { Select, optionsFrom } from '@/components/ui/select';
 import { TextLink } from '@/components/ui/link';
 import { TagInput } from '@/components/domain/tag-input';
 import { UserSelect } from '@/components/domain/user-select';
+import { useDidOpen } from '@/hooks/use-did-open';
 import { isApiError } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/forms';
 import { leadSourceLabels, leadStatusLabels } from '@/lib/labels';
@@ -62,9 +63,11 @@ export function LeadFormDialog({ open, onOpenChange, lead, onCreated }: LeadForm
   const { register, control, handleSubmit, reset, setError, formState } = form;
   const { errors, isSubmitting } = formState;
 
+  const opened = useDidOpen(open);
+  if (opened) setExistingId(null);
+
   useEffect(() => {
     if (!open) return;
-    setExistingId(null);
     reset({
       firstName: lead?.firstName ?? '',
       lastName: lead?.lastName ?? '',
