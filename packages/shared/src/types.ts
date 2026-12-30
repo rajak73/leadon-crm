@@ -83,6 +83,9 @@ export interface Lead {
   updatedAt: ISODate;
 }
 
+/** A lead named in a hint, e.g. another lead with the same phone number. */
+export type LeadRef = Pick<Lead, 'id' | 'firstName' | 'lastName'>;
+
 export interface LeadDetail extends Lead {
   latestScore: AiScore | null;
   openTaskCount: number;
@@ -286,7 +289,7 @@ export interface SearchResults {
 export interface ImportResult {
   total: number;
   created: number;
-  skipped: number; // duplicates by email within the file or already in the database
+  skipped: number; // duplicates by email or phone, within the file or already in the database
   errors: Array<{ row: number; message: string }>; // row = 1-based data row
 }
 

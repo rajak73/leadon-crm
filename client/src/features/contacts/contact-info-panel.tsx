@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { createContactSchema, type ContactDetail, type updateContactSchema } from '@leados/shared';
 import { useUpdateContact } from '@/api/contacts';
+import { PhoneActions } from '@/components/domain/phone-actions';
 import { TagInput } from '@/components/domain/tag-input';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -30,9 +31,10 @@ export function ContactInfoPanel({ contact }: { contact: ContactDetail }) {
         {value}
       </a>
     ) : key === 'phone' ? (
-      <a href={`tel:${value}`} className="text-primary-text hover:underline">
+      <span className="flex items-center gap-1">
         {value}
-      </a>
+        <PhoneActions phone={value} firstName={contact.firstName} />
+      </span>
     ) : (
       value
     );

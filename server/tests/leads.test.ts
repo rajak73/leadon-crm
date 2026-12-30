@@ -85,6 +85,20 @@ describe('lead CRUD', () => {
     await newLead({ email: 'dup@example.com' });
   });
 
+  it('finds other leads with the same phone, whatever the formatting', async () => {
+    const first = await newLead({ firstName: 'Riya', phone: '098450 12345' });
+    const second = await newLead({ firstName: 'Riya2', phone: '+91 98450-12345' });
+    const matches = (phone: string, exceptId?: string) =>
+      api(app, admin)
+        .get('/leads/by-phone')
+        .query({ phone, ...(exceptId ? { exceptId } : {}) })
+        .expect(200)
+        .then((r) => (r.body.data as Array<{ id: string }>).map((l) => l.id));
+    expect(await matches('9845012345')).toEqual([first.id, second.id]);
+    expect(await matches('+919845012345', first.id)).toEqual([second.id]);
+    expect(await matches('12')).toEqual([]);
+  });
+
   it('requires a reason to mark a lead lost and blocks WON outside convert', async () => {
     const lead = await newLead();
     const res = await api(app, admin).patch(`/leads/${lead.id}`, { status: 'LOST' }).expect(422);
@@ -343,6 +357,17 @@ describe('CSV import and export', () => {
     });
     const plain = await prisma.lead.findFirstOrThrow({ where: { firstName: 'Plain' } });
     expect(plain.source).toBe('IMPORT');
+  });
+
+  it('skips phone numbers already in the file or in the CRM', async () => {
+    await newLead({ firstName: 'Kabir', phone: '+91 97000 22222' });
+    const csv = [
+      'Name,Phone',
+      'Kabir Again,097000 22222',
+      'Isha,98111 33333',
+      'Isha Twin,+91 98111-33333',
+    ].join('\n');
+    expect((await upload(csv).expect(200)).body.data).toMatchObject({ created: 1, skipped: 2 });
   });
 
   it('supports a single Name column', async () => {

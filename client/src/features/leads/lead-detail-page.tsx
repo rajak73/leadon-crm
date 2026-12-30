@@ -24,6 +24,7 @@ import { LeadFormDialog } from './lead-form-dialog';
 import { LeadInfoPanel } from './lead-info-panel';
 import { LeadStatusControl } from './lead-status-control';
 import { RecordDeals } from './record-deals';
+import { SamePhoneNotice } from './same-phone-notice';
 
 const backLink = (
   <TextLink to="/leads" className="inline-flex items-center gap-1 type-small">
@@ -118,6 +119,8 @@ function LeadView({ lead }: { lead: LeadDetail }) {
           </p>
         )}
       </div>
+
+      {lead.phone && <SamePhoneNotice phone={lead.phone} exceptId={lead.id} className="mb-4" />}
 
       {/* Same layout as contacts and deals: the record on the left, its activity on the right. */}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
