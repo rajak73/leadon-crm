@@ -18,16 +18,21 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         // Keep long-lived vendor code in its own cacheable chunks.
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
-          if (/[\\/](react|react-dom|scheduler|react-router)[\\/]/.test(id)) return 'react';
-          if (id.includes('@radix-ui') || id.includes('cmdk')) return 'ui';
-          if (id.includes('@tanstack') || id.includes('zod') || id.includes('react-hook-form'))
-            return 'data';
-          return undefined;
+        codeSplitting: {
+          groups: [
+            {
+              name(id) {
+                if (!id.includes('node_modules')) return null;
+                if (/[\\/](react|react-dom|scheduler|react-router)[\\/]/.test(id)) return 'react';
+                if (/@radix-ui|cmdk/.test(id)) return 'ui';
+                if (/@tanstack|zod|react-hook-form/.test(id)) return 'data';
+                return null;
+              },
+            },
+          ],
         },
       },
     },

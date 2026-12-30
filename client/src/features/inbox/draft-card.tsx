@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Send, Sparkles, Trash2 } from 'lucide-react';
 import { IG_DM_MAX_LENGTH, type IgMessage } from '@leados/shared';
 import { useDraftAction } from '@/api/instagram';
@@ -22,12 +22,12 @@ interface DraftCardProps {
 /** AI draft waiting for approval, pinned above the composer. Edit, send or discard it. */
 export function DraftCard({ conversationId, draft, canReply }: DraftCardProps) {
   const original = draft.text ?? '';
-  const [text, setText] = useState(original);
+  // An edit belongs to the draft text it was typed over: a newer draft starts again from its own.
+  const version = `${draft.id}:${original}`;
+  const [edit, setEdit] = useState<{ version: string; text: string } | null>(null);
+  const text = edit?.version === version ? edit.text : original;
   const action = useDraftAction(conversationId);
   const ids = useId();
-
-  // A newer draft replaces the old one: start again from its text.
-  useEffect(() => setText(draft.text ?? ''), [draft.id, draft.text]);
 
   const trimmed = text.trim();
   const edited = trimmed !== original.trim();
@@ -75,7 +75,7 @@ export function DraftCard({ conversationId, draft, canReply }: DraftCardProps) {
         id={`${ids}-text`}
         rows={3}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setEdit({ version, text: e.target.value })}
         aria-invalid={tooLong || !trimmed || undefined}
         aria-describedby={`${ids}-hint`}
         className="max-h-48 resize-y bg-surface"
