@@ -66,9 +66,9 @@ export default tseslint.config(
   },
   {
     files: ['client/src/**/*.{ts,tsx}'],
-    plugins: { 'react-hooks': reactHooks },
+    ...reactHooks.configs.flat.recommended,
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      ...reactHooks.configs.flat.recommended.rules,
       // Radix/our FormField pass ids and labels through props the rule can't see.
       'jsx-a11y/label-has-associated-control': [
         'error',
