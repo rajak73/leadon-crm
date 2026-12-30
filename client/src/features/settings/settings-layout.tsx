@@ -1,13 +1,13 @@
 import { NavLink, Outlet } from 'react-router';
 import {
   Bot,
-  Instagram,
   KanbanSquare,
   SlidersHorizontal,
   UserRound,
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { Instagram } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/page-header';
 import { cn } from '@/lib/cn';
 import { useSession } from '@/providers/session';
