@@ -1,5 +1,9 @@
 # LeadOS
 
+[![CI](https://github.com/rajak73/leadon-crm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rajak73/leadon-crm/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/Live_demo-leadon--crm--web.vercel.app-000000?logo=vercel&logoColor=white)](https://leadon-crm-web.vercel.app)
+
 A CRM for one company and its sales team, built around Instagram: DMs and comments land in a
 shared inbox, an AI assistant answers them and saves the customer's name and phone number as a
 lead. It also covers contacts, a deals pipeline, tasks, notes, AI lead scoring and simple
@@ -145,3 +149,9 @@ If you prefer splitting the frontend and backend instead of running the single D
 
 - **Root Directory:** `client`
 - **Build & Install Commands:** _(leave as default)_
+
+## Contributing
+
+Pull requests are welcome. Issues labelled [good first issue](https://github.com/rajak73/leadon-crm/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) touch a few files and
+say where to start and how to test; [help wanted](https://github.com/rajak73/leadon-crm/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) issues are bigger and come with a
+suggested approach. Comment on one to claim it, then follow the [contributing guide](https://github.com/rajak73/.github/blob/main/CONTRIBUTING.md) and [Getting started](#getting-started). Found a bug or have an idea? Open an issue.
