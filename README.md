@@ -1,7 +1,13 @@
 # LeadOS
 
-A CRM for one company and its sales team. It covers leads, contacts, a deals pipeline,
-tasks, notes, AI lead scoring and simple automation.
+[![CI](https://github.com/rajak73/leadon-crm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rajak73/leadon-crm/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/Live_demo-leadon--crm--web.vercel.app-000000?logo=vercel&logoColor=white)](https://leadon-crm-web.vercel.app)
+
+A CRM for one company and its sales team, built around Instagram: DMs and comments land in a
+shared inbox, an AI assistant answers them and saves the customer's name and phone number as a
+lead. It also covers contacts, a deals pipeline, tasks, notes, AI lead scoring and simple
+automation. One deployment serves one company (it is not multi-tenant).
 
 - **Backend:** Node.js 22, Express 5 and TypeScript, with Prisma on PostgreSQL
 - **Frontend:** React 19 (Vite), Tailwind CSS v4, TanStack Query and Radix UI
@@ -10,14 +16,19 @@ tasks, notes, AI lead scoring and simple automation.
 
 ## Features
 
+- **Instagram inbox:** DMs and post comments in one place, with AI replies (automatic, as
+  drafts to approve, or off) that ask for the customer's name and phone number and save them to
+  the lead. Replies follow the language the customer writes in, e.g. Hindi or Hinglish.
 - **Leads:** search and filters, bulk actions, CSV import and export, and converting a lead
   into a contact and a deal
+- **Call and WhatsApp:** one tap from any phone number; WhatsApp opens with a greeting. Leads
+  that share a phone number are flagged, and CSV imports skip numbers you already have.
 - **Contacts**
 - **Pipelines:** a drag-and-drop kanban board, several pipelines, and custom stages
 - **Tasks:** due dates, reminders and priorities, grouped into Overdue, Today and Upcoming
 - **Notes and activity:** a timeline on every lead, contact and deal
-- **AI lead scoring:** uses OpenAI `gpt-4o-mini`. Without an API key it falls back to a
-  built-in rules scorer, and no data leaves your server.
+- **AI lead scoring:** uses Gemini, Groq or OpenAI, whichever key is set. Without a key it
+  falls back to a built-in rules scorer, and no data leaves your server.
 - **Workflows:** automation in three steps: _when_ something happens, _only if_ conditions
   match, _then_ do something. Actions: change status, assign (to a person or round robin),
   add a tag, create a task, notify, rescore, or call a webhook.
@@ -28,7 +39,14 @@ tasks, notes, AI lead scoring and simple automation.
 
 ## Getting started
 
-You need Node 22 or newer, pnpm 9 (`corepack enable`) and PostgreSQL 16 running locally
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/rajak73/leadon-crm?quickstart=1)
+
+The quickest start is the dev container: open the repo in GitHub Codespaces (button above), or in
+VS Code with Dev Containers: Reopen in Container. It comes with Node 22, pnpm and Postgres 16,
+installs the dependencies, writes `.env` and migrates the database. Then run
+`pnpm db:seed -- --demo` and `pnpm dev`.
+
+To set it up on your own machine instead: you need Node 22 or newer, pnpm 9 (`corepack enable`) and PostgreSQL 16 running locally
 (e.g. `brew install postgresql@16 && brew services start postgresql@16`).
 
 ```bash
@@ -176,3 +194,9 @@ If you prefer splitting the frontend and backend instead of running the single D
 - [`client/vercel.json`](client/vercel.json) rewrites `/api/*` to
   `https://leadon-crm.onrender.com`. Vercel rewrites cannot read environment variables, so
   change that URL to your Render service before deploying.
+
+## Contributing
+
+Pull requests are welcome. Issues labelled [good first issue](https://github.com/rajak73/leadon-crm/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) touch a few files and
+say where to start and how to test; [help wanted](https://github.com/rajak73/leadon-crm/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) issues are bigger and come with a
+suggested approach. Comment on one to claim it, then follow the [contributing guide](https://github.com/rajak73/.github/blob/main/CONTRIBUTING.md) and [Getting started](#getting-started). Found a bug or have an idea? Open an issue.

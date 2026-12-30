@@ -88,6 +88,7 @@ comma-separated values: `?status=NEW,CONTACTED`. `assignedToId` also accepts `me
 | POST   | `/leads/import`      | multipart `file` (CSV, ≤ 2 MB, ≤ 5,000 rows) | `ImportResult`. Header row required; recognised columns (case-insensitive): first name / firstName / name, last name, email, phone, company, source, status, tags (`;`-separated). Unknown columns ignored. Source/status accept labels ("Website") or values; default source `IMPORT`. Imported leads trigger `LEAD_CREATED` workflows but not AI auto-scoring. |
 | GET    | `/leads/export`      | same filters as `GET /leads` (no pagination) | `text/csv` download, max 10,000 rows                                                                                                                                                                                                                                                                                                                             |
 | GET    | `/leads/tags`        | —                                            | `string[]` — distinct tags in use, for filter autocomplete                                                                                                                                                                                                                                                                                                       |
+| GET    | `/leads/by-phone`    | `phone`, optional `exceptId`                 | `LeadRef[]` (max 5): active leads with the same phone number, matched on the last 10 digits so formatting and a +91 or 0 prefix don't matter. CSV import skips rows whose phone matches this way.                                                                                                                                                                |
 
 ## Contacts
 
@@ -180,7 +181,7 @@ redirects, and refuses private/loopback/link-local/CGNAT addresses after DNS res
 
 Uses the configured AI provider (see "AI provider" below) in JSON mode. The prompt includes
 the lead's fields, tags, open deals and the last 20 activities; `modelVersion` records the
-model name (e.g. `gemini-2.5-flash`). When no AI key is set, or the call fails/times out
+model name (e.g. `gemini-3.5-flash-lite`). When no AI key is set, or the call fails/times out
 (20 s), the deterministic rules scorer (`modelVersion: "rules-v1"`) is used instead so
 scoring always works. When `settings.aiScoringAuto` is on, leads are rescored (debounced 10 s
 per lead) after create, status change and new notes.
@@ -194,7 +195,7 @@ using their OpenAI-compatible endpoints:
 
 | Provider | Base URL                                                   | Key              | Default model (`AI_MODEL` overrides) |
 | -------- | ---------------------------------------------------------- | ---------------- | ------------------------------------ |
-| gemini   | `https://generativelanguage.googleapis.com/v1beta/openai/` | `GEMINI_API_KEY` | `gemini-2.5-flash`                   |
+| gemini   | `https://generativelanguage.googleapis.com/v1beta/openai/` | `GEMINI_API_KEY` | `gemini-3.5-flash-lite`              |
 | groq     | `https://api.groq.com/openai/v1`                           | `GROQ_API_KEY`   | `llama-3.3-70b-versatile`            |
 | openai   | default                                                    | `OPENAI_API_KEY` | `gpt-4o-mini`                        |
 
@@ -240,10 +241,11 @@ This lets the whole flow — lead creation, AI reply, drafts, inbox — run on l
 
 **Webhooks** (public, no auth; mounted with a raw body parser before `express.json`):
 
-| Method | Path                  | Behaviour                                                                                                                                                                                                                                                                                         |
-| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/webhooks/instagram` | Meta verification: if `hub.mode=subscribe` and `hub.verify_token` matches, respond `hub.challenge` as text/plain 200, else 403.                                                                                                                                                                   |
-| POST   | `/webhooks/instagram` | Verify `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with META_APP_SECRET, timing-safe) → 401 if invalid (in test mode unsigned requests are accepted only when META_APP_SECRET is unset). Respond 200 immediately, then process each entry on the in-process queue. Update `lastWebhookAt`. |
+| Method   | Path                  | Behaviour                                                                                                                                                                                                                                                                                         |
+| -------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET      | `/webhooks/instagram` | Meta verification: if `hub.mode=subscribe` and `hub.verify_token` matches, respond `hub.challenge` as text/plain 200, else 403.                                                                                                                                                                   |
+| POST     | `/webhooks/instagram` | Verify `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with META_APP_SECRET, timing-safe) → 401 if invalid (in test mode unsigned requests are accepted only when META_APP_SECRET is unset). Respond 200 immediately, then process each entry on the in-process queue. Update `lastWebhookAt`. |
+| GET/POST | `/v1/webhooks/meta`   | The same handler under the path the previous deployment registered with Meta.                                                                                                                                                                                                                     |
 
 Processing rules:
 
@@ -276,9 +278,11 @@ or the customer asks for a human, complains, or wants to book/pay, set handoff; 
 customer's language and script — Hindi, Hinglish, English…; keep it short, no markdown, at
 most one emoji; ≤ 900 characters), `tone`, `businessInfo`, the last 20 messages, and known
 lead fields. Required JSON: `{ "reply": string|null, "handoff": boolean, "handoffReason":
-string|null, "email": string|null, "phone": string|null }`. Then:
+string|null, "name": string|null, "email": string|null, "phone": string|null }`. Then:
 
 - extracted email/phone → fill the lead's empty email/phone fields (never overwrite).
+- extracted name → replaces the lead's name only while it is still the one made from Instagram
+  (`@username` or the profile name); a name someone edited is never touched.
 - `handoff` → pause AI (`aiPausedReason` = handoffReason), `needsAttention = true`, send
   `handoffMessage` (as author AI) if non-empty and mode is AUTO (in DRAFT mode store it as a
   draft), notify admins (`AI_HANDOFF`).
@@ -305,6 +309,7 @@ Endpoints (all require auth; **(admin)** as before):
 | ------ | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/instagram/status`                                               | —                                                                                               | `InstagramStatus`                                                                                                                                                                                                                                                                                                |
 | POST   | `/instagram/connect` **(admin)**                                  | `connectInstagramSchema`                                                                        | `InstagramStatus`. 422 with a friendly message if Meta rejects the token.                                                                                                                                                                                                                                        |
+| POST   | `/instagram/oauth/start` **(admin)**                              | —                                                                                               | `{ url }`: the Instagram login page to send the browser to. 422 unless `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` are set. Instagram then redirects to `GET /api/instagram/oauth/callback` (or the path of `INSTAGRAM_OAUTH_REDIRECT_URI`), which stores the token and returns to Settings.                   |
 | POST   | `/instagram/disconnect` **(admin)**                               | —                                                                                               | `InstagramStatus`. Unsubscribes (best effort), deletes the token; conversations/comments are kept.                                                                                                                                                                                                               |
 | POST   | `/instagram/simulate` **(admin, test mode only — 404 otherwise)** | `simulateInstagramSchema`                                                                       | `{ conversationId: string } \| { commentId: string }` — runs the real webhook pipeline with a fake sender id derived from the username.                                                                                                                                                                          |
 | GET    | `/instagram/counts`                                               | —                                                                                               | `InboxCounts` (the web app polls it every 20 s for the sidebar badge)                                                                                                                                                                                                                                            |
