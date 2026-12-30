@@ -1,5 +1,5 @@
 import { useEffect, useId } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router';
 import type { z } from 'zod';
@@ -37,9 +37,9 @@ export function ConvertLeadDialog({ open, onOpenChange, lead }: ConvertLeadDialo
   const name = personName(lead);
 
   const form = useForm<FormIn, unknown, FormOut>({ resolver: zodResolver(convertLeadSchema) });
-  const { register, control, handleSubmit, reset, setError, watch, formState } = form;
+  const { register, control, handleSubmit, reset, setError, formState } = form;
   const { errors, isSubmitting } = formState;
-  const createDeal = watch('createDeal');
+  const createDeal = useWatch({ control, name: 'createDeal' });
 
   useEffect(() => {
     if (!open) return;
