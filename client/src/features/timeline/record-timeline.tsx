@@ -1,4 +1,5 @@
-import { History, Instagram } from 'lucide-react';
+import { History } from 'lucide-react';
+import { Instagram } from '@/components/ui/icons';
 import type { Activity, Note } from '@leados/shared';
 import { useActivities, useNotes, type RecordScope } from '@/api/timeline';
 import { Button } from '@/components/ui/button';
