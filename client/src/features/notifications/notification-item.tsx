@@ -5,7 +5,6 @@ import {
   CheckSquare,
   Flame,
   Hand,
-  Instagram,
   MessageCircle,
   MessageSquare,
   Sparkles,
@@ -13,6 +12,7 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
+import { Instagram } from '@/components/ui/icons';
 import type { Notification, NotificationType } from '@leados/shared';
 import { useMarkNotificationRead } from '@/api/notifications';
 import { RelativeTime } from '@/components/domain/relative-time';

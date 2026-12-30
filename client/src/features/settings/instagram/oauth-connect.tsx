@@ -1,4 +1,4 @@
-import { Instagram } from 'lucide-react';
+import { Instagram } from '@/components/ui/icons';
 import type { InstagramStatus } from '@leados/shared';
 import { useStartInstagramOAuth } from '@/api/instagram';
 import { Button } from '@/components/ui/button';
