@@ -10,6 +10,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // GitHub Codespaces serves the dev server on <name>-5173.app.github.dev.
+    allowedHosts: ['.app.github.dev'],
     proxy: {
       '/api': { target: 'http://localhost:4000', changeOrigin: false },
     },
