@@ -126,6 +126,57 @@ describe('login', () => {
       .expect(429);
     expect(res.body.error.code).toBe('RATE_LIMITED');
   });
+
+  it("counts login attempts per IP and email, so one person's typos don't block another", async () => {
+    const limited = testApp({ authRateLimit: 2 });
+    const attempt = (email: string) =>
+      request(limited).post('/api/auth/login').send({ email, password: 'nope-nope' });
+    await attempt('typo@example.com').expect(401);
+    await attempt('typo@example.com').expect(401);
+    await attempt('typo@example.com').expect(429);
+    await attempt('someone-else@example.com').expect(401);
+  });
+
+  it('still caps attempts across many emails from one IP', async () => {
+    const limited = testApp({ authRateLimit: 1 }); // per-IP ceiling is 10x: 10
+    let last = 0;
+    for (let i = 0; i < 11; i++) {
+      last = (
+        await request(limited)
+          .post('/api/auth/login')
+          .send({ email: `spray${i}@example.com`, password: 'nope-nope' })
+      ).status;
+    }
+    expect(last).toBe(429);
+  });
+});
+
+describe('API rate limits', () => {
+  it('limits signed-in requests per user, not per shared IP', async () => {
+    const member = await createMember(app, admin, 'Rana');
+    const limited = testApp({ globalRateLimit: 2 });
+    const get = (s: Session) =>
+      request(limited)
+        .get('/api/leads')
+        .set({ authorization: `Bearer ${s.token}` });
+    await get(admin).expect(200);
+    await get(admin).expect(200);
+    await get(admin).expect(429);
+    // Same IP, different user: its own budget.
+    await get(member).expect(200);
+  });
+
+  it('limits manual AI scoring per user', async () => {
+    const limited = testApp({ aiRateLimit: 1 });
+    const lead = (await api(app, admin).post('/leads', { firstName: 'Scored' }).expect(201)).body
+      .data;
+    const score = () =>
+      request(limited)
+        .post(`/api/leads/${lead.id}/score`)
+        .set({ authorization: `Bearer ${admin.token}` });
+    await score().expect(200);
+    await score().expect(429);
+  });
 });
 
 describe('refresh tokens', () => {

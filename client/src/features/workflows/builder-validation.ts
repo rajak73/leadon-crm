@@ -92,33 +92,9 @@ export function normaliseErrorKey(key: string, state: BuilderState): string {
   return row >= 0 ? headerPath(i, row, 'value') : actionPath(i, 'headers');
 }
 
-// zod's built-in messages are developer-facing; the shared schemas' own messages are not.
-const ZOD_DEFAULT =
-  /^(String must|Number must|Array must|Expected|Required|Invalid|Too (small|big))/;
-
-function friendly(issue: z.core.$ZodIssue): string {
-  if (issue.message && !ZOD_DEFAULT.test(issue.message)) return issue.message;
-  switch (issue.code) {
-    case 'too_small':
-      if (issue.origin === 'string' && Number(issue.minimum) <= 1) return 'This field is required';
-      if (issue.origin === 'number') return `Must be ${String(issue.minimum)} or more`;
-      return issue.message;
-    case 'too_big':
-      if (issue.origin === 'number') return `Must be ${String(issue.maximum)} or less`;
-      if (issue.origin === 'string') return `Must be ${String(issue.maximum)} characters or fewer`;
-      return issue.message;
-    case 'not_multiple_of':
-      return 'Use a whole number';
-    case 'invalid_type':
-      return /received NaN/.test(issue.message) ? 'Enter a number' : 'This field is required';
-    case 'invalid_value':
-      return 'Choose an option';
-    case 'invalid_format':
-      return issue.message === 'Invalid id' ? 'Choose a person' : issue.message;
-    default:
-      return issue.message === 'Invalid id' ? 'Choose a person' : issue.message;
-  }
-}
+// Default messages are already plain English (packages/shared/src/zod-messages.ts).
+const friendly = (issue: z.core.$ZodIssue) =>
+  issue.message === 'Invalid id' ? 'Choose a person' : issue.message;
 
 /**
  * Unions report one issue list per branch, with paths relative to the union; keep the branch that

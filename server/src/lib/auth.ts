@@ -22,6 +22,25 @@ export function signAccessToken(claims: AccessClaims): string {
   });
 }
 
+/**
+ * The user id from a valid bearer token, or null. Signature and expiry are checked, but the user
+ * is not looked up: this is for keying rate limits before `authenticate` runs, never for access
+ * decisions.
+ */
+export function bearerSubject(req: Request): string | null {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) return null;
+  try {
+    const payload = jwt.verify(header.slice(7), env.JWT_SECRET, {
+      issuer: 'leados',
+      algorithms: ['HS256'],
+    }) as jwt.JwtPayload;
+    return typeof payload.sub === 'string' ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Verifies the bearer token and re-checks the user in the database (disabled users are cut off immediately). */
 export async function authenticate(
   req: Request,

@@ -32,6 +32,15 @@ contacts, deals, tasks, notes) and read pipelines and workflows, but cannot: man
 change settings, create/edit/delete pipelines or workflows, or bulk-delete. Endpoints marked
 **(admin)** return 403 for members.
 
+Deleting a single lead, contact, deal or task is allowed for members (it is a soft delete);
+deleting in bulk is admin-only, to limit how much one action can remove. This is the intended
+model and is covered by `tests/users-roles.test.ts`.
+
+**Rate limits.** Per minute: 600 API requests per signed-in user (anonymous requests per client
+IP); 10 sign-in/setup attempts per IP and email, and 100 per IP across all emails; 20 manual AI
+scoring requests (`POST /leads/:id/score`) per user. Over the limit the API answers 429 with
+`RATE_LIMITED`. Client IPs depend on `TRUST_PROXY` (see the README).
+
 **Soft delete.** Leads, contacts, deals, tasks and workflows are soft-deleted (`deletedAt`)
 and never returned afterwards.
 
@@ -232,11 +241,11 @@ This lets the whole flow — lead creation, AI reply, drafts, inbox — run on l
 
 **Webhooks** (public, no auth; mounted with a raw body parser before `express.json`):
 
-| Method   | Path                  | Behaviour                                                                                                                                                                                                                                                                                         |
-| -------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET      | `/webhooks/instagram` | Meta verification: if `hub.mode=subscribe` and `hub.verify_token` matches, respond `hub.challenge` as text/plain 200, else 403.                                                                                                                                                                   |
-| POST     | `/webhooks/instagram` | Verify `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with META_APP_SECRET, timing-safe) → 401 if invalid (in test mode unsigned requests are accepted only when META_APP_SECRET is unset). Respond 200 immediately, then process each entry on the in-process queue. Update `lastWebhookAt`. |
-| GET/POST | `/v1/webhooks/meta`   | The same handler under the path the previous deployment registered with Meta.                                                                                                                                                                                                                     |
+| Method   | Path                  | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET      | `/webhooks/instagram` | Meta verification: if `hub.mode=subscribe` and `hub.verify_token` matches, respond `hub.challenge` as text/plain 200, else 403.                                                                                                                                                                                                                                                                                                              |
+| POST     | `/webhooks/instagram` | Verify `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with META_APP_SECRET, timing-safe) → 401 if invalid. Without META_APP_SECRET every delivery gets 401, unless `INSTAGRAM_TEST_MODE=true` and `NODE_ENV` is `development` or `test`. Store the delivery (500 if that fails, so Meta retries), respond 200, then process it; stored deliveries left unprocessed are replayed at start-up and every 5 minutes. Update `lastWebhookAt`. |
+| GET/POST | `/v1/webhooks/meta`   | The same handler under the path the previous deployment registered with Meta.                                                                                                                                                                                                                                                                                                                                                                |
 
 Processing rules:
 

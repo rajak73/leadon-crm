@@ -390,6 +390,21 @@ model IgAccount {
   updatedAt         DateTime  @updatedAt
 }
 
+// A verified Instagram webhook delivery, stored BEFORE it is acknowledged so a restart or deploy
+// between the 200 and the processing does not lose it (Meta does not redeliver a 200). Processed
+// deliveries are kept a few days and then purged; processing is idempotent (message `mid` and
+// comment ids are unique), so replaying a delivery after a crash is safe.
+model IgWebhookDelivery {
+  id          String    @id @default(uuid())
+  payload     Json
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  attempts    Int       @default(0)
+  lastError   String?
+
+  @@index([processedAt, receivedAt])
+}
+
 // A DM thread with one Instagram user.
 model IgConversation {
   id                String    @id @default(uuid())

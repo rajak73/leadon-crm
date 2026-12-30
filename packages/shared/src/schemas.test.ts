@@ -95,6 +95,16 @@ describe('shared field rules', () => {
     ]);
   });
 
+  it('words unlabelled checks in plain English', () => {
+    const r = createLeadSchema.safeParse({ firstName: 'x'.repeat(101), source: 'NOPE' });
+    expect(r.success).toBe(false);
+    const messages = Object.fromEntries(r.error!.issues.map((i) => [i.path.join('.'), i.message]));
+    expect(messages).toEqual({
+      firstName: 'Must be 100 characters or fewer',
+      source: 'Choose an option',
+    });
+  });
+
   it('trims and de-duplicates tags, and caps their number and length', () => {
     expect(createLeadSchema.parse({ firstName: 'A', tags: [' vip ', 'vip', 'hot'] }).tags).toEqual([
       'vip',

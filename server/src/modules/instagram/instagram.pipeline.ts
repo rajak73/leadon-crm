@@ -94,9 +94,30 @@ const isUniqueViolation = (err: unknown) =>
  * Queues every event of a verified webhook delivery. Each event is its own job (a failure is
  * logged with its id and doesn't stop the others) and events of one Instagram user run in
  * order under a per-user lock.
+ *
+ * Resolves, once every event job has finished, with the number of events that failed (or could
+ * not be queued because the process is shutting down). The caller uses that to decide whether
+ * the stored delivery is done or must be retried; see instagram.deliveries.ts.
  */
-export function processWebhookPayload(payload: WebhookPayload): void {
-  if (payload.object !== 'instagram' || !Array.isArray(payload.entry)) return;
+export function processWebhookPayload(payload: WebhookPayload): Promise<number> {
+  if (payload.object !== 'instagram' || !Array.isArray(payload.entry)) return Promise.resolve(0);
+  const results: Array<Promise<boolean>> = [];
+  const track = (name: string, run: () => Promise<unknown>) => {
+    results.push(
+      new Promise<boolean>((resolve) => {
+        const queued = enqueue(name, async () => {
+          try {
+            await run();
+            resolve(true);
+          } catch (err) {
+            resolve(false);
+            throw err;
+          }
+        });
+        if (!queued) resolve(false);
+      }),
+    );
+  };
   enqueue('instagram.webhook-seen', () =>
     prisma.igAccount.updateMany({ where: { id: ACCOUNT_ID }, data: { lastWebhookAt: new Date() } }),
   );
@@ -105,7 +126,7 @@ export function processWebhookPayload(payload: WebhookPayload): void {
       if (!event.message) continue; // read receipts, reactions, postbacks: ignored
       const customer = event.message.is_echo ? event.recipient?.id : event.sender?.id;
       if (!customer) continue;
-      enqueue('instagram.message', async () => {
+      track('instagram.message', async () => {
         try {
           await withLock(userLock(customer), () => handleMessagingEvent(event));
         } catch (err) {
@@ -119,7 +140,7 @@ export function processWebhookPayload(payload: WebhookPayload): void {
       const value = change.value;
       const from = value.from?.id;
       if (!from) continue;
-      enqueue('instagram.comment', async () => {
+      track('instagram.comment', async () => {
         try {
           await withLock(userLock(from), () => handleCommentChange(value, entry.time));
         } catch (err) {
@@ -129,6 +150,7 @@ export function processWebhookPayload(payload: WebhookPayload): void {
       });
     }
   }
+  return Promise.all(results).then((oks) => oks.filter((ok) => !ok).length);
 }
 
 // ─── Conversations ───────────────────────────────────────────────────────────

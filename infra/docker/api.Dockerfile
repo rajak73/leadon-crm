@@ -20,7 +20,7 @@ COPY client/package.json ./client/package.json
 COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY . .
-RUN pnpm --filter @leados/server exec prisma generate --schema=../../prisma/schema.prisma \
+RUN pnpm --filter @leados/server exec prisma generate --schema=../prisma/schema.prisma \
  && pnpm --filter @leados/shared build \
  && pnpm --filter @leados/client build \
  && pnpm --filter @leados/server build
