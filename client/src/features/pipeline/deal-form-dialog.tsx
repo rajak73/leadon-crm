@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { createDealSchema, type Deal } from '@leados/shared';
@@ -56,7 +56,7 @@ export function DealFormDialog({
   const form = useForm<FormIn, unknown, FormOut>({
     resolver: zodResolver(editing ? formSchema : createDealSchema),
   });
-  const { register, control, handleSubmit, reset, setError, watch, setValue, formState } = form;
+  const { register, control, handleSubmit, reset, setError, setValue, formState } = form;
   const { errors, isSubmitting } = formState;
 
   useEffect(() => {
@@ -84,7 +84,7 @@ export function DealFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, deal, reset]);
 
-  const pipelineId = watch('pipelineId');
+  const pipelineId = useWatch({ control, name: 'pipelineId' });
   const stages = pipelines.find((p) => p.id === pipelineId)?.stages ?? [];
 
   const onSubmit = handleSubmit(async (values) => {
