@@ -13,6 +13,7 @@ out/
 
 # test / coverage
 coverage/
+.vitest/
 
 # env & secrets (never commit)
 .env

@@ -12,6 +12,7 @@ import { Input, Textarea } from '@/components/ui/input';
 import { Select, optionsFrom } from '@/components/ui/select';
 import { UserSelect } from '@/components/domain/user-select';
 import { RecordPicker, type RecordRef } from '@/components/domain/record-picker';
+import { useDidOpen } from '@/hooks/use-did-open';
 import { taskPriorityLabels, taskTypeLabels } from '@/lib/labels';
 import { toDateTimeInput } from '@/lib/format';
 import { applyApiErrors } from '@/lib/forms';
@@ -49,8 +50,12 @@ export function TaskFormDialog({
   const { user } = useSession();
   const create = useCreateTask();
   const update = useUpdateTask();
-  const [related, setRelated] = useState<RecordRef | null>(defaultRelated);
   const editing = Boolean(task);
+  // A task keeps the record it was created with; a new one starts from defaultRelated.
+  const [picked, setPicked] = useState<RecordRef | null>(defaultRelated);
+  const opened = useDidOpen(open);
+  if (opened) setPicked(defaultRelated);
+  const related = task ? relatedOf(task) : picked;
 
   const form = useForm<FormIn, unknown, FormOut>({ resolver: zodResolver(createTaskSchema) });
   const { register, control, handleSubmit, reset, setError, formState } = form;
@@ -66,8 +71,7 @@ export function TaskFormDialog({
       dueDate: toDateTimeInput(task?.dueDate),
       assignedToId: task ? (task.assignedTo?.id ?? null) : (user?.id ?? null),
     });
-    setRelated(task ? relatedOf(task) : defaultRelated);
-  }, [open, task, defaultRelated, reset, user?.id]);
+  }, [open, task, reset, user?.id]);
 
   const onSubmit = handleSubmit(async (values) => {
     const dueDate = values.dueDate ? values.dueDate.toISOString() : null;
@@ -170,7 +174,7 @@ export function TaskFormDialog({
                 : 'Optional: link a lead, contact or deal.'
             }
           >
-            <RecordPicker value={related} onChange={setRelated} disabled={editing} />
+            <RecordPicker value={related} onChange={setPicked} disabled={editing} />
           </FormField>
           <FormField label="Notes" error={errors.description?.message}>
             <Textarea

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, CheckCheck, ExternalLink, SearchX } from 'lucide-react';
 import type { IgCommentPost } from '@leados/shared';
@@ -37,13 +37,15 @@ function CommentsSkeleton() {
   );
 }
 
-/** Right pane: one post's comments as threads, with a status filter. */
+/**
+ * Right pane: one post's comments as threads, with a status filter.
+ * Render it with `key={mediaId}` so paging starts over for each post.
+ */
 export function PostComments({ mediaId, post }: { mediaId: string; post?: IgCommentPost }) {
   const [params, setParams] = useSearchParams();
   const raw = params.get('show');
   const filter: CommentFilter = isFilter(raw) ? raw : 'needs-reply';
   const [pages, setPages] = useState(1);
-  useEffect(() => setPages(1), [mediaId]);
   const { data, isLoading, isFetching, error, refetch, isRefetching } = usePostComments(
     mediaId,
     pages,

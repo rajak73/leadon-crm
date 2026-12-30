@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { CheckCircle2, Plus } from 'lucide-react';
 import { TASK_PRIORITIES, type Task, type TaskPriority } from '@leados/shared';
@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Select } from '@/components/ui/select';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
 import { useDocumentTitle } from '@/hooks/use-document-title';
+import { useSearchFlag } from '@/hooks/use-search-flag';
 import { errorMessage, type QueryParams } from '@/lib/api-client';
 import { formatNumber } from '@/lib/format';
 import { taskPriorityLabels } from '@/lib/labels';
@@ -65,19 +66,9 @@ export default function TasksPage() {
     task: null,
   });
 
-  // ?new=1 opens the "New task" dialog (e.g. from the command palette), then drops the param.
-  useEffect(() => {
-    if (params.get('new') !== '1') return;
-    setDialog({ open: true, task: null });
-    setParams(
-      (p) => {
-        const next = new URLSearchParams(p);
-        next.delete('new');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [params, setParams]);
+  // ?new=1 opens the "New task" dialog (e.g. from the command palette).
+  const newRequested = useSearchFlag('new');
+  if (newRequested) setDialog({ open: true, task: null });
 
   function updateParam(key: string, value: string | null) {
     setParams(

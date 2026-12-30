@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, History, Workflow as WorkflowIcon } from 'lucide-react';
 import type { Workflow, WorkflowTrigger } from '@leados/shared';
@@ -98,13 +98,15 @@ function WorkflowEditor({
   const triggerFields = fields?.[state.triggerType] ?? [];
 
   // Refine condition types once field metadata arrives (e.g. number vs string).
-  useEffect(() => {
+  const [refinedFor, setRefinedFor] = useState({ workflow, fields });
+  if (refinedFor.workflow !== workflow || refinedFor.fields !== fields) {
+    setRefinedFor({ workflow, fields });
     if (workflow && fields)
       setState((s) => ({
         ...s,
         conditions: workflowToState(workflow, fields[s.triggerType]).conditions,
       }));
-  }, [fields, workflow]);
+  }
 
   const patch = (p: Partial<BuilderState>) => setState((s) => ({ ...s, ...p }));
 
